@@ -252,6 +252,8 @@ Open http://localhost:5173 and sign in — locally, sign-in goes through the Aut
 
 ```sh
 (cd backend && npm test)
+npm ci && npm run test:emulator
+# backend against the real Firestore and Auth emulators (needs Java)
 (cd frontend && npm test)
 (cd e2e && npm install && npx playwright install --with-deps chromium && npm test)
 # e2e runs emulators + backend + frontend automatically
