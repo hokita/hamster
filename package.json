@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "emulators": "firebase emulators:start --project demo-hamster"
+    "emulators": "firebase emulators:start --project demo-hamster",
+    "test:emulator": "firebase emulators:exec --project demo-hamster-it --only auth,firestore \"npm --prefix backend run test:emulator\""
   },
   "devDependencies": {
     "firebase-tools": "^15.37.0"

@@ -8,6 +8,7 @@
     "start": "node dist/index.js",
     "start:e2e": "tsx --env-file=.env.e2e src/index.ts",
     "test": "vitest run",
+    "test:emulator": "vitest run --config vitest.emulator.config.mts",
     "test:watch": "vitest",
     "lint": "eslint src",
     "format": "prettier --write .",
