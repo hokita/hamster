@@ -12,7 +12,7 @@
     "firebase-tools": "^15.37.0"
   },
   "volta": {
-    "node": "26.13.1"
+    "node": "26.15.0"
   },
   "overrides": {
     "tar": "^8.0.2"
