@@ -8,6 +8,9 @@ import { watchVideo, VideoUnwatchableError, VideoNoContentError } from './videoS
 import { summarize, isSummarizerConfigured, SummarizerUnavailableError } from './summarizer'
 import { generateLabels } from './labeler'
 import { summarizeShort } from './shortSummarizer'
+import { isTranslatorConfigured } from './translator'
+import { textLanguage } from './textLanguage'
+import { translateSummary } from './summaryTranslation'
 
 export type Generated = { summary: string; shortSummary?: string; labels: string[] | null }
 
@@ -132,6 +135,11 @@ async function writeVideoState(
   }
 }
 
+function startTranslation(id: string, summary: string): void {
+  if (!isTranslatorConfigured() || textLanguage(summary) !== 'en') return
+  void translateSummary(id, summary)
+}
+
 async function shortSummaryOf(id: string, title: string, summary: string) {
   try {
     return await summarizeShort(title, summary)
@@ -177,6 +185,7 @@ async function generateArticleSummary(bookmark: BookmarkDoc): Promise<Generated>
   } catch (error) {
     throw new SummaryStorageError(error)
   }
+  startTranslation(bookmark.id, summary)
 
   let labels: string[] | null = null
   try {
@@ -241,6 +250,7 @@ async function generateVideoSummary(bookmark: BookmarkDoc, videoId: string): Pro
     await writeVideoState(bookmark.id, { status: 'failed', code: 'generic' })
     throw new SummaryStorageError(error)
   }
+  startTranslation(bookmark.id, watched.summary)
 
   const labels = await labelVideo(bookmark.id, title, watched.summary, watched.transcript)
   return { summary: watched.summary, shortSummary, labels }
@@ -254,6 +264,7 @@ async function summarizeTranscript(bookmark: BookmarkDoc, transcript: string): P
   } catch (error) {
     throw new SummaryStorageError(error)
   }
+  startTranslation(bookmark.id, summary)
   const labels = await labelVideo(bookmark.id, bookmark.title, summary, transcript)
   return { summary, shortSummary, labels }
 }

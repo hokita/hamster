@@ -60,6 +60,9 @@ vi.mock('./translator', async () => {
     TranslatorUnavailableError: actual.TranslatorUnavailableError,
   }
 })
+vi.mock('./summaryTranslation', () => ({
+  translateSummary: vi.fn(),
+}))
 vi.mock('./articleChat', async () => {
   const actual = await vi.importActual<typeof import('./articleChat')>('./articleChat')
   return {
@@ -83,6 +86,10 @@ import { summarize, isSummarizerConfigured, SummarizerUnavailableError } from '.
 import { generateLabels } from './labeler'
 import { VideoUnwatchableError, VideoNoContentError } from './videoSummarizer'
 import type { BookmarkDoc } from './firestore'
+import { translateSummary } from './summaryTranslation'
+import { isTranslatorConfigured } from './translator'
+import { checkVideo } from './youtubeDataApi'
+import { watchVideo } from './videoSummarizer'
 
 const article: BookmarkDoc = {
   id: 'a1',
@@ -234,5 +241,95 @@ describe('describeSummaryFailure', () => {
       body: { error: 'Failed to generate a summary' },
       message: "Couldn't generate a summary. Try again later.",
     })
+  })
+})
+
+describe('translation after a summary is stored', () => {
+  const ENGLISH = 'The article explains how widgets are built.'
+  const JAPANESE = 'この記事はウィジェットの作り方を説明しています。'
+
+  beforeEach(() => {
+    vi.mocked(isSummarizerConfigured).mockReturnValue(true)
+    vi.mocked(isTranslatorConfigured).mockReturnValue(true)
+    vi.mocked(fetchArticleText).mockResolvedValue('Article body')
+    vi.mocked(db.updateSummary).mockResolvedValue(undefined)
+    vi.mocked(db.listAllLabels).mockResolvedValue([])
+    vi.mocked(generateLabels).mockResolvedValue(['tech'])
+    vi.mocked(translateSummary).mockResolvedValue(undefined)
+  })
+
+  it('translates an English article summary after storing it', async () => {
+    vi.mocked(summarize).mockResolvedValue(ENGLISH)
+
+    await createSummaryGenerator().start(article)
+
+    expect(translateSummary).toHaveBeenCalledWith(article.id, ENGLISH)
+    expect(vi.mocked(db.updateSummary).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(translateSummary).mock.invocationCallOrder[0]
+    )
+  })
+
+  it('does not translate a Japanese summary', async () => {
+    vi.mocked(summarize).mockResolvedValue(JAPANESE)
+
+    await createSummaryGenerator().start(article)
+
+    expect(translateSummary).not.toHaveBeenCalled()
+  })
+
+  it('does not translate when the translator is not configured', async () => {
+    vi.mocked(summarize).mockResolvedValue(ENGLISH)
+    vi.mocked(isTranslatorConfigured).mockReturnValue(false)
+
+    await createSummaryGenerator().start(article)
+
+    expect(translateSummary).not.toHaveBeenCalled()
+  })
+
+  it('does not translate when storing the summary fails', async () => {
+    vi.mocked(summarize).mockResolvedValue(ENGLISH)
+    vi.mocked(db.updateSummary).mockRejectedValue(new Error('denied'))
+
+    await expect(createSummaryGenerator().start(article)).rejects.toBeInstanceOf(
+      SummaryStorageError
+    )
+
+    expect(translateSummary).not.toHaveBeenCalled()
+  })
+
+  it('does not wait for the translation', async () => {
+    vi.mocked(summarize).mockResolvedValue(ENGLISH)
+    vi.mocked(translateSummary).mockReturnValue(new Promise(() => {}))
+
+    await expect(createSummaryGenerator().start(article)).resolves.toMatchObject({
+      summary: ENGLISH,
+      labels: ['tech'],
+    })
+  })
+
+  it('translates an English video summary after saving it', async () => {
+    vi.mocked(db.getTranscript).mockResolvedValue(null)
+    vi.mocked(checkVideo).mockResolvedValue({ kind: 'ok', durationSeconds: 600, title: 'Talk' })
+    vi.mocked(watchVideo).mockResolvedValue({
+      summary: ENGLISH,
+      transcript: '[00:00] Hello.',
+      latencyMs: 1,
+      finishReason: 'STOP',
+      usage: undefined,
+    } as Awaited<ReturnType<typeof watchVideo>>)
+    vi.mocked(db.saveVideoSummary).mockResolvedValue(undefined)
+
+    await createSummaryGenerator().start(video)
+
+    expect(translateSummary).toHaveBeenCalledWith(video.id, ENGLISH)
+  })
+
+  it('translates an English summary made from a stored transcript', async () => {
+    vi.mocked(db.getTranscript).mockResolvedValue('[00:00] Hello.')
+    vi.mocked(summarize).mockResolvedValue(ENGLISH)
+
+    await createSummaryGenerator().start(video)
+
+    expect(translateSummary).toHaveBeenCalledWith(video.id, ENGLISH)
   })
 })
