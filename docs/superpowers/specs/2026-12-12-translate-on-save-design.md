@@ -1,161 +1,135 @@
 # Translate on save — design
 
+Revision 2 (2026-12-12): the user removed the manual **Translate to Japanese** button. Translations
+are made only automatically, and the page keeps only a show/hide toggle for a stored translation.
+
 ## Intent
 
-When an English article is saved, its Japanese translation should already be there when the owner
-opens the bookmark, so they don't have to press **Translate to Japanese** and wait. The page still
-opens in English. Only the timing of the existing translation changes, plus the stored copy that
-makes it ready.
+When an English article is saved, its Japanese translation is made and stored then, so the owner can
+flip to Japanese the moment they open the bookmark. The page still opens in English. There is no
+longer any way to ask for a translation by hand.
 
 ## How it works today (what this builds on)
 
-- **Save:** `POST /api/bookmarks` (`saveBookmark`) stores url, title and favicon and returns `201`
-  at once. Then the client starts the summary: the list page calls `POST /:id/summary`, MCP
-  `save_link` calls `runSummary`. Both run `createSummaryGenerator().start` →
-  `generateArticleSummary` on the Cloud Run backend, inside that request. It fetches the article,
-  runs `summarize`, then `summarizeShort`, then `db.updateSummary` (which clears `labels`), then
-  `generateLabels`. Cloud Run runs with `--timeout 600 --no-cpu-throttling --min-instances 0
-  --max-instances 2`. Nothing uses a job queue.
+- **Save:** `POST /api/bookmarks` (`saveBookmark`) stores url, title and favicon and returns `201`.
+  Then the client starts the summary: the list page calls `POST /:id/summary`, MCP `save_link` calls
+  `runSummary`. Both run `createSummaryGenerator().start` → `generateArticleSummary` on Cloud Run,
+  inside that request. It fetches the article, then `summarize` → `summarizeShort` →
+  `db.updateSummary` (which clears `labels`) → `generateLabels`. Cloud Run runs with
+  `--timeout 600 --no-cpu-throttling --min-instances 0 --max-instances 2`. There is no job queue.
 - **Translation:** `POST /:id/translation` calls `translate(bookmark.summary)`, a
-  `gemini-3.8-flash` call with thinking LOW, a 30 s timeout and a 16 384-token output cap, which
-  fails on `MAX_TOKENS`. It translates the **stored detailed summary**, not the article. It answers
-  `{ translation, source, labels? }`. **Nothing is stored**, and a backend test checks that
-  ("does not store the translation"). The README says this is on purpose: a regenerated summary can
-  never sit next to a stale Japanese version.
-- **UI:** `BookmarkPage` shows the button only when `textLanguage(summary) === 'en'`. That is a
-  frontend heuristic: Japanese script under 20 % of the text counts as English. It keeps
-  `{ source, text }` in React state and pairs it with the shown summary by `source`. Labels read
-  `Translate to Japanese` → `Translating…` → `Show English` / `Show Japanese`. Polling stops once
-  the summary and labels are both there.
-- **Language:** nothing about language is stored. The summarizer writes English and Japanese
-  articles in their own language and **everything else in English**, so "the summary is English"
-  means "English article, or an article that is neither English nor Japanese".
-  `shortSummarizer` has a model-based classifier, but it lives in the file that the unrelated
-  `fix/short-summary-language` branch is changing, so this work leaves it alone.
+  `gemini-3.8-flash` call with thinking LOW, a 30 s timeout and a 16 384-token cap, which fails on
+  `MAX_TOKENS`. It translates the **stored detailed summary**, not the article, and stores nothing on
+  purpose, so a regenerated summary can't sit next to a stale translation.
+- **UI:** `BookmarkPage` shows **Translate to Japanese** when `textLanguage(summary) === 'en'`,
+  holds the result in React state, and offers **Show English** / **Show Japanese**.
+- **Language:** nothing stored. The summarizer writes English and Japanese articles in their own
+  language and everything else in English. `shortSummarizer.ts` is being changed on the unrelated
+  `fix/short-summary-language` branch, so this work does not touch it.
 
-## Goals
+## Decisions already made by the user
 
-- An English article's summary gets a Japanese translation made and stored right after the summary
-  is stored, on the server, with no extra client step. This covers saves from the app and from
-  Muse.
-- Opening the bookmark still shows English. The toggle reads **Show Japanese** and switches
-  instantly, with no Gemini call.
-- No double translation: pressing the button while the automatic one is running, or after it is
-  stored, never starts a second paid call.
+- The summary, short summary and their language stay exactly as they are.
+- The default display is English. The translation is ready when the page is opened.
+- Translate whatever summary would have shown the button: `textLanguage(summary) === 'en'`, with
+  no extra classifier call. A French article with an English summary therefore gets one.
+- No backfill of existing bookmarks as part of this work.
+- Regenerating an English summary translates it again automatically.
+- (Rev. 2) No button that creates a translation. Only the show/hide toggle, shown when a stored
+  translation exists.
 
-## Non-goals and anti-goals
+## Goals, non-goals, anti-goals
 
-- No change to how summaries or short summaries are made, their language, or their models.
-  `summarizer.ts` and `shortSummarizer.ts` are not touched.
-- Summaries that are already Japanese are not translated.
-- Saving and summarizing must not get slower or less reliable because of this. A translation
-  failure must never fail or delay the summary or the labels.
-- A stored translation must never be shown next to a summary it wasn't made from.
+- Goal: an English summary written by the summary pipeline gets its Japanese translation stored on
+  the server shortly after, for saves from the app and from Muse alike.
+- Goal: the page opens in English, and the toggle switches instantly with no Gemini call.
+- Non-goal: changing summarizer, short summarizer or translator prompts and models.
+- Anti-goal: saving or summarizing becomes slower, or fails, because of translation.
+- Anti-goal: a translation shown next to a summary it wasn't made from.
 
-## Approaches
+## Approaches (unchanged choice)
 
-1. **Inline in the summary pipeline, awaited:** after `updateSummary`, translate in parallel with
-   labels and return both. Simple and deterministic. But it makes `POST /summary` and Muse's 45 s
-   `save_link` wait for the slowest of the two. A flash translation of a summary takes several
-   seconds or more, so Muse would answer "Still summarizing" more often.
-2. **Kicked off from the pipeline, not awaited, tracked in memory (recommended):** after
-   `updateSummary` succeeds, start the translation without awaiting it. Register the run in an
-   in-flight map, as the summary generator already does, and store the result with a conditional
-   write. The summary and labels return exactly as fast as today. `POST /:id/translation` reuses
-   it: it serves the stored copy, or joins the run in flight, or translates on demand as today.
-   The risk is that Cloud Run kills an instance mid-run. That is unlikely with
-   `--no-cpu-throttling` and an instance that just served a request. If it happens, nothing is
-   stored and the button still works.
-3. **Client-triggered:** after the summary resolves, the list page calls `POST /translation`.
-   Rejected for three reasons: it doesn't cover Muse saves, it depends on the tab staying open,
-   and the server would still need to store the result.
+1. Inline and awaited in the summary pipeline: slows `POST /summary` and Muse's 45 s wait.
+2. **Started from the pipeline, not awaited, stored with a conditional write (chosen).** Summary
+   and labels return as fast as today.
+3. Client-triggered after the summary: misses Muse saves and depends on the tab staying open.
 
-A real job queue (Cloud Tasks) is out of proportion for a one-user app with no queue today.
+## Design
 
-## Design (approach 2)
+**Storage.** An optional bookmark field `summaryTranslation: string`.
+- `updateSummary` and `saveVideoSummary` delete it, as they delete `labels`.
+- `db.storeSummaryTranslation(id, source, translation): Promise<boolean>` runs a transaction and
+  writes only if the document exists and `summary === source`. It never stores against a newer
+  summary and never recreates a deleted bookmark.
+- `GET /:id` returns the field. `GET /` (list), `find_bookmarks` and `open_bookmark` leave it out.
 
-**Storage.** A new optional bookmark field `summaryTranslation: string`, the Japanese translation
-of the current `summary`.
-- `updateSummary` and `saveVideoSummary` delete it, the same way they delete `labels`. Regenerating
-  therefore can never leave a stale translation behind.
-- A new `db.storeSummaryTranslation(id, source, translation)` runs a transaction. It writes only if
-  the document still exists and its `summary === source`. Otherwise it does nothing and returns
-  `false`. This closes the race where a regenerate lands while a translation is in flight, and the
-  write never recreates a deleted bookmark.
-- `toBookmark` reads the field. `GET /:id` returns it. The list response (`GET /`), `find_bookmarks`
-  and `open_bookmark` leave it out, so list payloads and Muse output don't change. That is my call.
+**Language gate.** `backend/src/services/textLanguage.ts` is a copy of the frontend heuristic.
 
-**Language gate.** Move the existing `textLanguage` heuristic to the backend as
-`services/textLanguage.ts`, a copy of the frontend file with its own tests. Auto-translate only
-when `textLanguage(summary) === 'en'`. This is the same rule that shows the button today.
+**Translation step.** `services/summaryTranslation.ts` exports
+`translateSummary(id: string, source: string): Promise<void>`. It calls `translate(source)`,
+retrying once on failure, then `storeSummaryTranslation`. It never rejects; failures are logged.
+After `updateSummary` succeeds, the summary pipeline calls it without awaiting, when
+`isTranslatorConfigured() && textLanguage(summary) === 'en'`. This applies to article summaries
+and to video summaries (see Q4). Because there is no join from a manual request any more, the
+revision-1 in-memory runner is dropped. The summary generator already dedupes summary runs per
+bookmark, and the conditional write handles any overlap.
 
-**Translation runs.** A small `createTranslationRunner()` (`services/summaryTranslation.ts`)
-provides:
-- `start(id, source)`: calls `translate(source)` and then `storeSummaryTranslation`. Concurrent
-  calls for the same `id + source` share one promise.
-- `join(id, source)`: returns the promise in flight, or `undefined`.
+**`POST /:id/translation` is removed** (see Q3), along with `api.translateSummary` and its tests.
+`translator.ts` stays as the engine.
 
-`generateArticleSummary` gets the runner through `createSummaryGenerator({ translations })` and,
-after `updateSummary` succeeds, calls
-`if (isTranslatorConfigured() && textLanguage(summary) === 'en') void translations.start(id, summary)`.
-A failure is caught inside the runner and logged, and nothing is stored. The router and the MCP
-server share one runner instance, created in `app.ts` alongside the summary generator. Scope is
-articles only, as asked. Video and transcript summaries keep the button as today.
+**UI (`BookmarkPage`).**
+- Removed: **Translate to Japanese**, `Translating…`, the "Couldn't translate the summary." error,
+  `handleTranslate`, and the `source`/labels adoption logic that only served the manual call.
+- Shown: one toggle button, only when `bookmark.summaryTranslation` exists. It reads
+  **Show Japanese** / **Show English**, starts on English, and is placed where the old button was.
+- After **Regenerate** the page drops its local `summaryTranslation`, because the new summary has
+  none yet.
+- Pending state: nothing extra is shown. The toggle appears once the translation is stored. So the
+  page notices it, the existing bounded poll (same interval and attempt cap) keeps running while the
+  bookmark has an English summary **that this page just watched being generated** (the summary
+  arrived by poll or by Regenerate) and no translation yet. A bookmark that loaded with an English
+  summary and no translation (older bookmarks, failed runs) does not poll.
 
-**Regenerate.** Regenerate goes through the same `generateArticleSummary`, so an English
-regenerate translates again. That keeps "ready when you open it" true. It costs one translation per
-regenerate.
+**Failure and size.** One retry, then the failure is logged and nothing is stored, so there is no
+toggle. The only way to try again is **Regenerate** (see Q2). The input is the summary, so huge
+articles don't matter.
 
-**`POST /:id/translation`.**
-1. If `summaryTranslation` is stored (it is always for the current summary), return it with no
-   Gemini call.
-2. Otherwise, if `translations.join(id, summary)` returns a run, await it.
-3. Otherwise run `translations.start(id, summary)`, which also stores the result. Manual
-   translations are therefore reused next time too. That is my call; see open question 3.
+**Docs.** The README "Translating a summary" section is rewritten. The endpoint documentation is
+removed.
 
-The response shape stays `{ translation, source, labels? }`.
+## Implications of revision 2 and recommendations
 
-**UI (`BookmarkPage`).** When the loaded bookmark has `summaryTranslation`, seed
-`translation = { source: summary, text: summaryTranslation }` with `showTranslation = false`. The
-page opens in English and the button reads **Show Japanese**. While the automatic run is still
-going, the page looks exactly as today: **Translate to Japanese**. Pressing it joins the run
-(`Translating…`) instead of paying twice. Polling is not extended to wait for the translation, to
-avoid extra reads. A page opened mid-run picks the translation up on the next load. `api.ts` gains
-`summaryTranslation?: string` on `Bookmark`. The list page doesn't change.
-
-**Failure and size.** The translator's existing 30 s timeout and `MAX_TOKENS` guard apply. On
-failure nothing is stored and the button behaves as today. It is the summary that gets translated,
-not the article, so a huge article doesn't make the translation bigger: the summary is already
-capped by the summarizer. A Firestore document stays far below 1 MiB.
-
-**Docs.** The README sections "Translating a summary" and "Summaries" are updated: the translation
-is now stored, made automatically for English summaries, and cleared on regenerate. The backend test
-"does not store the translation" is replaced by tests for the new behaviour.
+1. **Existing English bookmarks without a translation** no longer have any way to get Japanese
+   except **Regenerate**, which also replaces their summary and labels. *Recommend:* accept this,
+   and document "Regenerate to get a translation". If the user wants all of them translated, that
+   is a separate one-off backfill job they run explicitly: it writes production data and costs about
+   $0.01–0.02 per bookmark.
+2. **A failed automatic translation has no manual retry.** *Recommend:* one automatic retry inside
+   `translateSummary` (cheap, covers transient errors), then Regenerate as the fallback. No error
+   is shown in the UI. The page simply has no toggle, the same as for an older bookmark.
+3. **`POST /translation`.** No caller remains. Keeping it would leave an unused paid endpoint, and a
+   second way to create translations, which the user removed. *Recommend:* delete it, its frontend
+   API function and its tests.
+4. **YouTube summaries** used to keep the manual button. With the button gone they would lose
+   Japanese entirely. *Recommend:* translate English video summaries automatically too
+   (`generateVideoSummary` and `summarizeTranscript`), with the same gate and the same storage.
+   This adds about one translation call per English video summarized. The alternative is that videos
+   get no Japanese at all.
+5. **Muse/MCP.** `save_link` and `summarize_bookmark` already go through the summary generator, so
+   they trigger the translation too. MCP output is unchanged and the translation is not exposed.
+   *Recommend:* leave MCP as is. Exposing Japanese in `open_bookmark` would be a separate request.
+6. **Japanese articles** never had a button and still get nothing. **Article chat** is unaffected.
 
 ## Cost and latency
 
-- **Latency:** saving, summarizing, labels and Muse's 45 s wait stay the same, because the
-  translation is not awaited. The translation is usually ready a few seconds to tens of seconds
-  after the summary.
-- **Cost:** one extra `gemini-3.8-flash` call per English article saved or regenerated, where
-  today it costs nothing unless the button is pressed. The estimate is about 1–2 k input tokens and
-  about 2–4 k output tokens, thinking included. At published introductory rates ($0.75 / $3.75 per
-  M) that is roughly $0.01–0.02 per article. Third-party sources say the rates double on
-  2027-01-01. Check this against Google's pricing page.
-
-## Open questions (theirs)
-
-1. **"English article" versus "English summary".** A French or German article gets an English
-   summary today and shows the button. The recommendation is to auto-translate whatever shows the
-   button, which is cheap and consistent. Strict English-only would need an extra classifier call
-   on the article text.
-2. **Existing English bookmarks.** The recommendation is no backfill. They keep the on-demand
-   button, and from now on the result is stored after the first press. A backfill would write
-   production data and cost money per bookmark, so it would be a separate, explicit task.
-3. **Storing manual translations** (step 3 above). This is recommended. The alternative keeps
-   manual presses unstored, exactly as today.
-4. **Regenerate re-translates** English summaries automatically. This is recommended.
+- **Latency:** unchanged for saving, summarizing, labels and Muse.
+- **Cost:** one `gemini-3.8-flash` call per English summary written (save or regenerate; plus
+  videos if Q4 is accepted). A failed call costs up to two. The estimate is about 1–2 k input and
+  2–4 k output tokens, roughly $0.01–0.02 at third-party-reported introductory rates of
+  $0.75 / $3.75 per million tokens, which reportedly double on 2027-01-01. These rates have not been
+  checked against Google's pricing page.
+- **Saved:** no more on-demand calls from button presses.
 
 ## Left to the builder
 
-Names of the internal helpers, the test layout, and the exact transaction code.
+Internal helper names, the test layout, and the exact transaction code.
