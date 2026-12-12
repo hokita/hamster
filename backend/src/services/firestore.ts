@@ -25,6 +25,7 @@ export interface BookmarkDoc {
   faviconUrl?: string
   summary?: string
   shortSummary?: string
+  summaryTranslation?: string
   labels?: string[]
   isRead: boolean
   videoSummaryState?: { status: 'running' | 'failed'; code?: VideoSummaryCode; updatedAt: string }
@@ -74,6 +75,7 @@ function toBookmark(id: string, data: unknown): BookmarkDoc | null {
     faviconUrl?: unknown
     summary?: unknown
     shortSummary?: unknown
+    summaryTranslation?: unknown
     labels?: unknown
     isRead?: unknown
     videoSummaryState?: unknown
@@ -94,6 +96,9 @@ function toBookmark(id: string, data: unknown): BookmarkDoc | null {
     ...(typeof doc.faviconUrl === 'string' ? { faviconUrl: doc.faviconUrl } : {}),
     ...(typeof doc.summary === 'string' ? { summary: doc.summary } : {}),
     ...(typeof doc.shortSummary === 'string' ? { shortSummary: doc.shortSummary } : {}),
+    ...(typeof doc.summaryTranslation === 'string'
+      ? { summaryTranslation: doc.summaryTranslation }
+      : {}),
     ...(Array.isArray(doc.labels) && doc.labels.every((label) => typeof label === 'string')
       ? { labels: doc.labels as string[] }
       : {}),
@@ -123,7 +128,24 @@ export async function updateSummary(
       summary,
       shortSummary: shortSummary ?? FieldValue.delete(),
       labels: FieldValue.delete(),
+      summaryTranslation: FieldValue.delete(),
     })
+}
+
+export async function storeSummaryTranslation(
+  id: string,
+  source: string,
+  translation: string
+): Promise<boolean> {
+  const db = getFirestore()
+  const ref = db.collection('bookmarks').doc(id)
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const summary = (snap.data() as { summary?: unknown } | undefined)?.summary
+    if (!snap.exists || summary !== source) return false
+    tx.update(ref, { summaryTranslation: translation })
+    return true
+  })
 }
 
 const NOT_FOUND = 5
@@ -211,6 +233,7 @@ export async function saveVideoSummary(
     summary: data.summary,
     shortSummary: data.shortSummary ?? FieldValue.delete(),
     labels: FieldValue.delete(),
+    summaryTranslation: FieldValue.delete(),
     videoSummaryState: FieldValue.delete(),
     ...(data.title !== undefined ? { title: data.title } : {}),
   })

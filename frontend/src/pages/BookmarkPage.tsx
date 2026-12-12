@@ -154,10 +154,8 @@ export default function BookmarkPage() {
   const [deleteFailed, setDeleteFailed] = useState(false)
   const [isTogglingRead, setIsTogglingRead] = useState(false)
   const [readToggleFailed, setReadToggleFailed] = useState(false)
-  const [translation, setTranslation] = useState<{ source: string; text: string } | null>(null)
-  const [showTranslation, setShowTranslation] = useState(false)
-  const [isTranslating, setIsTranslating] = useState(false)
-  const [failedTranslationOf, setFailedTranslationOf] = useState<string | null>(null)
+  const [japaneseShownFor, setJapaneseShownFor] = useState<string | null>(null)
+  const [watchedSummary, setWatchedSummary] = useState<string | null>(null)
   const [supersededSummary, setSupersededSummary] = useState<string | null>(null)
   const pendingRead = useRef<PendingRead | null>(null)
   const readToggleToken = useRef(0)
@@ -176,10 +174,8 @@ export default function BookmarkPage() {
     setDeleteFailed(false)
     setIsTogglingRead(false)
     setReadToggleFailed(false)
-    setTranslation(null)
-    setShowTranslation(false)
-    setIsTranslating(false)
-    setFailedTranslationOf(null)
+    setJapaneseShownFor(null)
+    setWatchedSummary(null)
   }
 
   const latestId = useRef(id)
@@ -236,11 +232,18 @@ export default function BookmarkPage() {
   useEffect(() => {
     if (!id) return
     if (!bookmark) return
+    const awaitingTranslation = Boolean(
+      bookmark.summary &&
+      bookmark.summary === watchedSummary &&
+      !bookmark.summaryTranslation &&
+      textLanguage(bookmark.summary) === 'en'
+    )
     if (
       bookmark.summary &&
       bookmark.summary !== supersededSummary &&
       bookmark.labels &&
-      !videoRunning
+      !videoRunning &&
+      !awaitingTranslation
     )
       return
     if (isGenerating) return
@@ -269,8 +272,17 @@ export default function BookmarkPage() {
             reconciled.videoSummaryState,
             bookmark.videoSummaryState
           )
-          if (!summaryAdvanced && !labelsAdvanced && !readAdvanced && !stateAdvanced) return
+          const translationAdvanced = reconciled.summaryTranslation !== bookmark.summaryTranslation
+          if (
+            !summaryAdvanced &&
+            !labelsAdvanced &&
+            !readAdvanced &&
+            !stateAdvanced &&
+            !translationAdvanced
+          )
+            return
           setBookmark(reconciled)
+          if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
           if (summaryAdvanced || (labelsAdvanced && reconciled.labels)) {
             setGenerateFailed(false)
             setSupersededSummary(null)
@@ -283,7 +295,7 @@ export default function BookmarkPage() {
       cancelled = true
       clearInterval(intervalId)
     }
-  }, [id, bookmark, isGenerating, supersededSummary, videoState, videoRunning])
+  }, [id, bookmark, isGenerating, supersededSummary, videoState, videoRunning, watchedSummary])
 
   async function handleGenerate() {
     if (!id) return
@@ -296,13 +308,15 @@ export default function BookmarkPage() {
     setBookmark((previous) =>
       previous?.videoSummaryState ? { ...previous, videoSummaryState: undefined } : previous
     )
-    setFailedTranslationOf(null)
     try {
       const { summary, shortSummary, labels } = await api.generateSummary(requestedId)
       if (requestedId !== latestId.current) return
       setBookmark((previous) =>
-        previous ? { ...previous, summary, shortSummary, labels } : previous
+        previous
+          ? { ...previous, summary, shortSummary, labels, summaryTranslation: undefined }
+          : previous
       )
+      setWatchedSummary(summary)
     } catch (error) {
       if (requestedId !== latestId.current) return
       const code = errorCode(error)
@@ -312,6 +326,7 @@ export default function BookmarkPage() {
         if (requestedId !== latestId.current) return
         if (refreshed.summary && refreshed.summary !== summaryBefore) {
           setBookmark(adopt(refreshed, fid))
+          setWatchedSummary(refreshed.summary)
           return
         }
         if (code === 'video_summary_running') {
@@ -336,33 +351,6 @@ export default function BookmarkPage() {
       if (summaryBefore) setSupersededSummary(summaryBefore)
     } finally {
       if (requestedId === latestId.current) setIsGenerating(false)
-    }
-  }
-
-  async function handleTranslate() {
-    if (!id || !bookmark?.summary) return
-    const requestedId = id
-    const summaryAtRequest = bookmark.summary
-    setIsTranslating(true)
-    setFailedTranslationOf(null)
-    try {
-      const { translation: text, source, labels } = await api.translateSummary(requestedId)
-      if (requestedId !== latestId.current) return
-      setBookmark((previous) =>
-        previous &&
-        previous.id === requestedId &&
-        previous.summary === summaryAtRequest &&
-        previous.summary !== source
-          ? { ...previous, summary: source, labels }
-          : previous
-      )
-      setTranslation({ source, text })
-      setShowTranslation(true)
-    } catch {
-      if (requestedId !== latestId.current) return
-      setFailedTranslationOf(summaryAtRequest)
-    } finally {
-      if (requestedId === latestId.current) setIsTranslating(false)
     }
   }
 
@@ -442,10 +430,9 @@ export default function BookmarkPage() {
 
   const hostname = hostnameOf(bookmark.url)
 
-  const currentTranslation =
-    translation && translation.source === bookmark.summary ? translation.text : null
-  const canTranslate = Boolean(bookmark.summary && textLanguage(bookmark.summary) === 'en')
-  const showingTranslation = showTranslation && currentTranslation !== null
+  const storedTranslation = bookmark.summaryTranslation ?? null
+  const showingTranslation =
+    storedTranslation !== null && japaneseShownFor !== null && japaneseShownFor === bookmark.summary
 
   function describeEmptyState(): {
     message: string
@@ -564,10 +551,14 @@ export default function BookmarkPage() {
       {bookmark.summary ? (
         <div className="flex flex-col items-start gap-4">
           <div
-            aria-busy={isGenerating || isTranslating}
-            className={`transition-opacity ${isGenerating || isTranslating ? 'opacity-50' : ''}`}
+            aria-busy={isGenerating}
+            className={`transition-opacity ${isGenerating ? 'opacity-50' : ''}`}
           >
-            <SummaryBody summary={showingTranslation ? currentTranslation : bookmark.summary} />
+            <SummaryBody
+              summary={
+                showingTranslation && storedTranslation ? storedTranslation : bookmark.summary
+              }
+            />
           </div>
           {regenerateState?.failed && (
             <p className="m-0 flex items-center gap-2 text-sm text-red-700">
@@ -578,41 +569,23 @@ export default function BookmarkPage() {
           {regenerateState?.running && (
             <p className="m-0 text-sm text-gray-500">{regenerateState.message}</p>
           )}
-          {failedTranslationOf === bookmark.summary && (
-            <p className="m-0 flex items-center gap-2 text-sm text-red-700">
-              <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-              Couldn&apos;t translate the summary.
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-2">
-            {canTranslate && (
+            {storedTranslation !== null && (
               <button
-                onClick={
-                  currentTranslation === null
-                    ? handleTranslate
-                    : () => setShowTranslation(!showingTranslation)
+                onClick={() =>
+                  setJapaneseShownFor(showingTranslation ? null : (bookmark.summary ?? null))
                 }
-                disabled={isTranslating || isGenerating}
+                disabled={isGenerating}
                 className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                <FontAwesomeIcon
-                  icon={isTranslating ? faSpinner : faLanguage}
-                  spin={isTranslating}
-                  aria-hidden="true"
-                />
-                {isTranslating
-                  ? 'Translating…'
-                  : currentTranslation === null
-                    ? 'Translate to Japanese'
-                    : showingTranslation
-                      ? 'Show English'
-                      : 'Show Japanese'}
+                <FontAwesomeIcon icon={faLanguage} aria-hidden="true" />
+                {showingTranslation ? 'Show English' : 'Show Japanese'}
               </button>
             )}
             {(regenerateState?.offersButton ?? true) && (
               <button
                 onClick={handleGenerate}
-                disabled={isGenerating || isTranslating || Boolean(regenerateState?.running)}
+                disabled={isGenerating || Boolean(regenerateState?.running)}
                 className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <FontAwesomeIcon

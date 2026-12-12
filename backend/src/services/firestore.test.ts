@@ -26,8 +26,9 @@ const mockBatch = vi.fn(() => ({
 }))
 const mockTxGet = vi.fn()
 const mockTxSet = vi.fn()
+const mockTxUpdate = vi.fn()
 const mockRunTransaction = vi.fn((fn: (tx: unknown) => unknown) =>
-  fn({ get: mockTxGet, set: mockTxSet })
+  fn({ get: mockTxGet, set: mockTxSet, update: mockTxUpdate })
 )
 const fixedDate = new Date('2024-01-01T00:00:00.000Z')
 
@@ -57,6 +58,7 @@ import {
   saveVideoSummary,
   setVideoSummaryState,
   takeSummarySlot,
+  storeSummaryTranslation,
 } from './firestore'
 
 beforeEach(() => {
@@ -258,6 +260,7 @@ describe('updateSummary', () => {
       summary: 'A summary.',
       shortSummary: 'DELETE_SENTINEL',
       labels: 'DELETE_SENTINEL',
+      summaryTranslation: 'DELETE_SENTINEL',
     })
   })
 })
@@ -560,6 +563,7 @@ describe('separate summary storage', () => {
       summary: 'Detailed summary.',
       shortSummary: 'Short summary.',
       labels: 'DELETE_SENTINEL',
+      summaryTranslation: 'DELETE_SENTINEL',
     })
   })
 
@@ -625,6 +629,7 @@ describe('saveVideoSummary', () => {
         summary: 'S',
         shortSummary: 'SS',
         labels: 'DELETE_SENTINEL',
+        summaryTranslation: 'DELETE_SENTINEL',
         videoSummaryState: 'DELETE_SENTINEL',
         title: 'Talk',
       }
@@ -774,5 +779,52 @@ describe('takeSummarySlot', () => {
     await takeSummarySlot(budget)
     const stored = mockTxSet.mock.calls[2][1] as { startedAt: unknown[] }
     expect(stored.startedAt).toHaveLength(2)
+  })
+})
+
+describe('storeSummaryTranslation', () => {
+  const docSnapshot = (data: Record<string, unknown> | undefined) => ({
+    exists: data !== undefined,
+    data: () => data,
+  })
+
+  it('stores the translation when the summary is still the translated one', async () => {
+    mockTxGet.mockResolvedValue(docSnapshot({ summary: 'S' }))
+
+    expect(await storeSummaryTranslation('abc', 'S', 'J')).toBe(true)
+    expect(mockTxUpdate).toHaveBeenCalledWith(expect.objectContaining({ path: 'bookmarks/abc' }), {
+      summaryTranslation: 'J',
+    })
+  })
+
+  it('does not store against a newer summary', async () => {
+    mockTxGet.mockResolvedValue(docSnapshot({ summary: 'newer' }))
+
+    expect(await storeSummaryTranslation('abc', 'S', 'J')).toBe(false)
+    expect(mockTxUpdate).not.toHaveBeenCalled()
+  })
+
+  it('does not write to a deleted bookmark', async () => {
+    mockTxGet.mockResolvedValue(docSnapshot(undefined))
+
+    expect(await storeSummaryTranslation('abc', 'S', 'J')).toBe(false)
+    expect(mockTxUpdate).not.toHaveBeenCalled()
+    expect(mockTxSet).not.toHaveBeenCalled()
+  })
+
+  it('reads a stored translation back', async () => {
+    mockDocGet.mockResolvedValue({
+      exists: true,
+      id: 'abc',
+      data: () => ({
+        url: 'https://example.com',
+        title: 'T',
+        summary: 'S',
+        summaryTranslation: 'J',
+        createdAt: { toDate: () => fixedDate },
+      }),
+    })
+
+    expect(await getBookmark('abc')).toMatchObject({ summary: 'S', summaryTranslation: 'J' })
   })
 })

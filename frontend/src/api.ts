@@ -7,6 +7,7 @@ export interface Bookmark {
   faviconUrl?: string
   summary?: string
   shortSummary?: string
+  summaryTranslation?: string
   labels?: string[]
   isRead: boolean
   createdAt: string
@@ -75,13 +76,6 @@ export const api = {
   generateSummary: (id: string) =>
     request<{ summary: string; shortSummary?: string; labels?: string[] }>(
       `/api/bookmarks/${id}/summary`,
-      {
-        method: 'POST',
-      }
-    ),
-  translateSummary: (id: string) =>
-    request<{ translation: string; source: string; labels?: string[] }>(
-      `/api/bookmarks/${id}/translation`,
       {
         method: 'POST',
       }

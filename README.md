@@ -90,6 +90,9 @@ It supports `author.medium.com` and `medium.com/@author` article links. Feeds co
 recent posts only and may omit full paywalled content, so the fallback cannot recover
 every Medium article. Error pages such as Cloudflare blocks are never used as titles.
 
+An English summary also costs one more Gemini call, for its Japanese translation (see
+[Translating a summary](#translating-a-summary)); it does not delay the summary or the labels.
+
 Saving a bookmark also assigns it a handful of short topic labels, generated with the
 lighter `gemini-3.5-flash-lite` model from the same page content. Labels appear as chips
 in the list and on each bookmark's page. They are best-effort: a labelling failure never
@@ -97,34 +100,26 @@ blocks the summary, and regenerating a summary regenerates the labels too.
 
 ## Translating a summary
 
-An English summary carries a **Translate to Japanese** button beside **Regenerate**. It sends the
-stored summary to the same Gemini model and asks for Japanese that keeps the document's structure —
-headings, bullets and bold survive, and nothing is condensed on the way across. The translation
-replaces the English in place and the button becomes **Show English**; switching back and forth
-after that is free, because the Japanese is held on the page.
+An English summary gets a Japanese translation as soon as it is written: right after a bookmark's
+summary is saved — from the app or through Muse — the backend sends it to the same Gemini model and
+asks for Japanese that keeps the document's structure. Headings, bullets and bold survive, and
+nothing is condensed on the way across. The translation is stored beside the summary, so it costs
+nothing to show. YouTube video summaries are translated the same way. A summary that is already
+Japanese is not translated.
 
-The button only appears where it applies: a summary that is already Japanese, or a bookmark with no
-summary, does not get one. A failed translation changes nothing — the English stays on screen under
-an error, ready to try again.
+The bookmark page still opens in English. When a translation is stored, a **Show Japanese** button
+sits beside **Regenerate**, and it switches between the two instantly — **Show English** goes back.
+There is no button to ask for a translation: while one is being made the page simply has no toggle
+yet, and a page that watched its summary being generated picks the translation up once it lands.
 
-Nothing is stored. The translation lives on the page and is gone on navigation or reload, like the
-chat below, so a regenerated summary can never be left with a stale Japanese version beside it —
-regenerating drops the translation and puts the button back to its offer.
+The stored translation always belongs to the summary beside it. Writing a summary clears the old
+translation, and a translation is saved only if the summary it was made from is still the one
+stored, so **Regenerate** never leaves a stale Japanese version behind — it makes a fresh
+translation of the new summary instead.
 
-`POST /api/bookmarks/:id/translation` takes no body: it translates the summary the backend has
-stored, so a caller cannot push arbitrary text into a paid Gemini call. It answers
-`{ "translation": "…", "source": "…", "labels": [...] }` — the translation, the summary it was made
-from, and the labels read alongside it —
-`404` if the bookmark is gone, `409` if it has no summary yet, `503` without `GEMINI_API_KEY`, and
-`502` if the translation itself fails.
-
-`source` is what keeps the two sides of the toggle in step. A page holding an older summary — one
-regenerated in another tab, say — would otherwise pair the new Japanese with the English it still
-had on screen, and it has no other way to notice: a bookmark that already has its summary and
-labels does not poll for changes. The page adopts the summary the backend actually translated —
-and its labels, so the chips never end up describing text that has been replaced — which is what
-makes **Show English** reveal the original of the Japanese beside it. A summary that arrived while
-the translation was in flight is fresher than what the endpoint read, so that one stands instead.
+A translation that fails is tried once more; if that fails too, nothing is stored and the page
+shows no toggle. **Regenerate** is the way to try again. Bookmarks summarized before this feature
+have no translation either; regenerating an English one gives it one (and a fresh summary).
 
 ## Asking questions
 
@@ -268,7 +263,7 @@ npm ci && npm run test:emulator
 | `FRONTEND_URL` | Frontend origin for CORS |
 | `PORT` | Port the backend listens on |
 | `HAMSTER_MCP_TOKEN` | Optional. Token Muse uses for `/mcp` (≥ 43 chars; from Secret Manager in production); unset disables `/mcp` |
-| `GEMINI_API_KEY` | Gemini API key used to generate bookmark summaries, translate them into Japanese, and answer article and general questions (all are disabled when unset) |
+| `GEMINI_API_KEY` | Gemini API key used to generate bookmark summaries, translate English ones into Japanese, and answer article and general questions (all are disabled when unset) |
 | `FIRESTORE_EMULATOR_HOST` | Host:port of the Firestore emulator (routes the Admin SDK to it instead of production) |
 | `FIREBASE_AUTH_EMULATOR_HOST` | Host:port of the Auth emulator (routes the Admin SDK to it instead of production) |
 

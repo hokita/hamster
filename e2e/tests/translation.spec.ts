@@ -4,14 +4,34 @@ import { clearFirestore, seedBookmark } from '../fixtures/firestore'
 
 const ENGLISH_SUMMARY = 'The article explains widgets.'
 const JAPANESE_SUMMARY = 'この記事はウィジェットの仕組みを説明しています。'
+const STORED_TRANSLATION = 'この記事はウィジェットを説明する。'
 
-test.describe('translating a summary into Japanese', () => {
+test.describe('the stored Japanese translation of a summary', () => {
   test.beforeEach(async ({ page }) => {
     await clearFirestore()
     await signIn(page)
   })
 
-  test('offers a translation under an English summary', async ({ page }) => {
+  test('opens in English and switches to the stored Japanese and back', async ({ page }) => {
+    const id = await seedBookmark({
+      url: 'https://example.com',
+      title: 'Example Domain',
+      summary: ENGLISH_SUMMARY,
+      summaryTranslation: STORED_TRANSLATION,
+    })
+
+    await page.goto(`/bookmarks/${id}`)
+
+    await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
+    await page.getByRole('button', { name: 'Show Japanese' }).click()
+    await expect(page.getByText(STORED_TRANSLATION)).toBeVisible()
+    await expect(page.getByText(ENGLISH_SUMMARY)).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Show English' }).click()
+    await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
+  })
+
+  test('offers no translation button for an English summary without one', async ({ page }) => {
     const id = await seedBookmark({
       url: 'https://example.com',
       title: 'Example Domain',
@@ -21,10 +41,11 @@ test.describe('translating a summary into Japanese', () => {
     await page.goto(`/bookmarks/${id}`)
 
     await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Translate to Japanese' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Japanese|Translate/ })).toHaveCount(0)
   })
 
-  test('does not offer one for a summary that is already Japanese', async ({ page }) => {
+  test('offers none for a summary that is already Japanese', async ({ page }) => {
     const id = await seedBookmark({
       url: 'https://example.com',
       title: 'Example Domain',
@@ -34,22 +55,7 @@ test.describe('translating a summary into Japanese', () => {
     await page.goto(`/bookmarks/${id}`)
 
     await expect(page.getByText(JAPANESE_SUMMARY)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Translate to Japanese' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
-  })
-
-  test('keeps the English summary when the translation fails', async ({ page }) => {
-    const id = await seedBookmark({
-      url: 'https://example.com',
-      title: 'Example Domain',
-      summary: ENGLISH_SUMMARY,
-    })
-
-    await page.goto(`/bookmarks/${id}`)
-    await page.getByRole('button', { name: 'Translate to Japanese' }).click()
-
-    await expect(page.getByText("Couldn't translate the summary.")).toBeVisible()
-    await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Translate to Japanese' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: /Japanese|Translate/ })).toHaveCount(0)
   })
 })

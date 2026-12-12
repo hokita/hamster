@@ -2,6 +2,7 @@ import { Router } from 'express'
 import type { Request, Response } from 'express'
 import * as db from '../services/firestore'
 import type { BookmarkDoc } from '../services/firestore'
+import { withoutTranslation } from '../services/withoutTranslation'
 import { fetchArticleText } from '../services/articleFetcher'
 import { parseYouTubeVideoId, isYouTubeSummariesEnabled } from '../services/youtube'
 import { saveBookmark } from '../services/bookmarkSave'
@@ -13,11 +14,6 @@ import {
 import type { SummaryGenerator } from '../services/summaryGeneration'
 import { answerQuestion, isChatConfigured, ChatUnavailableError } from '../services/articleChat'
 import type { ChatMessage } from '../services/articleChat'
-import {
-  translate,
-  isTranslatorConfigured,
-  TranslatorUnavailableError,
-} from '../services/translator'
 
 function withVideoId(bookmark: BookmarkDoc): BookmarkDoc & { videoId?: string } {
   const videoId = parseYouTubeVideoId(bookmark.url)
@@ -32,7 +28,7 @@ export function createBookmarksRouter({
   router.get('/', async (_req: Request, res: Response) => {
     try {
       const bookmarks = await db.listBookmarks()
-      res.json(bookmarks.map(withVideoId))
+      res.json(bookmarks.map((bookmark) => withVideoId(withoutTranslation(bookmark))))
     } catch {
       res.status(500).json({ error: 'Failed to list bookmarks' })
     }
@@ -129,45 +125,6 @@ export function createBookmarksRouter({
       console.error(`summary generation failed for bookmark ${bookmark.id}:`, error)
       const { httpStatus, body } = describeSummaryFailure(error)
       res.status(httpStatus).json(body)
-    }
-  })
-
-  router.post('/:id/translation', async (req: Request, res: Response) => {
-    let bookmark
-    try {
-      bookmark = await db.getBookmark(req.params.id)
-    } catch {
-      res.status(500).json({ error: 'Failed to load bookmark' })
-      return
-    }
-    if (!bookmark) {
-      res.status(404).json({ error: 'Bookmark not found' })
-      return
-    }
-    if (!bookmark.summary) {
-      res.status(409).json({ error: 'Bookmark has no summary to translate' })
-      return
-    }
-
-    if (!isTranslatorConfigured()) {
-      res.status(503).json({ error: 'Translation is not configured' })
-      return
-    }
-
-    try {
-      const translation = await translate(bookmark.summary)
-      res.json(
-        bookmark.labels
-          ? { translation, source: bookmark.summary, labels: bookmark.labels }
-          : { translation, source: bookmark.summary }
-      )
-    } catch (error) {
-      console.error(`translation failed for bookmark ${bookmark.id}:`, error)
-      if (error instanceof TranslatorUnavailableError) {
-        res.status(503).json({ error: 'Translation is not configured' })
-      } else {
-        res.status(502).json({ error: 'Failed to translate the summary' })
-      }
     }
   })
 

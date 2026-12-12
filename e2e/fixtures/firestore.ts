@@ -6,6 +6,7 @@ export async function seedBookmark(fields: {
   title: string
   summary?: string
   shortSummary?: string
+  summaryTranslation?: string
   videoSummaryState?: { status: string; code?: string; updatedAt: string }
 }): Promise<string> {
   const res = await fetch(
@@ -19,6 +20,9 @@ export async function seedBookmark(fields: {
           title: { stringValue: fields.title },
           ...(fields.summary !== undefined ? { summary: { stringValue: fields.summary } } : {}),
           ...(fields.shortSummary ? { shortSummary: { stringValue: fields.shortSummary } } : {}),
+          ...(fields.summaryTranslation
+            ? { summaryTranslation: { stringValue: fields.summaryTranslation } }
+            : {}),
           ...(fields.videoSummaryState
             ? {
                 videoSummaryState: {

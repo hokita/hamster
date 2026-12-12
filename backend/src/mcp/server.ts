@@ -5,6 +5,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node'
 import { z } from 'zod'
 import * as db from '../services/firestore'
 import type { BookmarkDoc } from '../services/firestore'
+import { withoutTranslation } from '../services/withoutTranslation'
 import { BOOKMARK_ID, findBookmarks, findSavedLink, toListItem } from '../services/bookmarkSearch'
 import { saveBookmark } from '../services/bookmarkSave'
 import { parseYouTubeVideoId } from '../services/youtube'
@@ -241,7 +242,7 @@ export function createHamsterMcpServer(deps: McpDeps): McpServer {
       const { bookmark } = loaded
       const videoId = parseYouTubeVideoId(bookmark.url)
       const transcript = await db.getTranscript(bookmark.id)
-      const result: Record<string, unknown> = { ...bookmark }
+      const result: Record<string, unknown> = { ...withoutTranslation(bookmark) }
       if (videoId) result.videoId = videoId
       if (transcript !== null) {
         result.transcript = transcript.slice(0, MAX_TRANSCRIPT_CHARS)

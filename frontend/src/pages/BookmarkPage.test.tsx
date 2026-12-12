@@ -9,7 +9,6 @@ vi.mock('../api', () => ({
     deleteBookmark: vi.fn(),
     setReadState: vi.fn(),
     askQuestion: vi.fn(),
-    translateSummary: vi.fn(),
   },
 }))
 
@@ -226,189 +225,74 @@ describe('BookmarkPage', () => {
     expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'en')
   })
 
-  describe('translating an English summary', () => {
+  describe('the stored Japanese translation', () => {
     const englishSummary = 'The article explains widgets.\n\n## Key points\n\n- **One** — a point.'
     const japaneseTranslation =
       'この記事はウィジェットを説明する。\n\n## 要点\n\n- **一つ** — 要点。'
 
-    function withEnglishSummary() {
-      vi.mocked(api.getBookmark).mockResolvedValue({ ...bookmark, summary: englishSummary })
-    }
-
-    it('offers a translation under an English summary', async () => {
-      withEnglishSummary()
-      renderPage()
-      expect(
-        await screen.findByRole('button', { name: 'Translate to Japanese' })
-      ).toBeInTheDocument()
-    })
-
-    it('does not offer one for a summary that is already Japanese', async () => {
+    function withStoredTranslation() {
       vi.mocked(api.getBookmark).mockResolvedValue({
         ...bookmark,
-        summary: 'この記事はウィジェットの仕組みを説明しています。',
+        summary: englishSummary,
+        labels: ['widgets'],
+        summaryTranslation: japaneseTranslation,
       })
+    }
+
+    it('opens in English with Show Japanese when a translation is stored', async () => {
+      withStoredTranslation()
       renderPage()
-      expect(await screen.findByText(/この記事は/)).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Translate to Japanese' })
-      ).not.toBeInTheDocument()
+
+      expect(await screen.findByRole('button', { name: 'Show Japanese' })).toBeEnabled()
+      expect(screen.getByText('The article explains widgets.')).toBeInTheDocument()
+      expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
     })
 
-    it('does not offer one when there is no summary to translate', async () => {
-      renderPage()
-      expect(await screen.findByText('No summary yet.')).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Translate to Japanese' })
-      ).not.toBeInTheDocument()
-    })
-
-    it('replaces the summary with the translation, marked as Japanese', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: englishSummary,
-      })
+    it('toggles to the stored Japanese, marked and rendered as Markdown, and back', async () => {
+      withStoredTranslation()
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Show Japanese' }))
 
-      expect(api.translateSummary).toHaveBeenCalledWith('1')
       const paragraph = await screen.findByText('この記事はウィジェットを説明する。')
       expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'ja')
+      expect(screen.getByRole('heading', { level: 3, name: '要点' })).toBeInTheDocument()
       expect(screen.queryByText('The article explains widgets.')).not.toBeInTheDocument()
-    })
 
-    it('renders the translation as Markdown, not as one block of text', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: englishSummary,
-      })
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-
-      expect(await screen.findByRole('heading', { level: 3, name: '要点' })).toBeInTheDocument()
-      expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    })
-
-    it('switches back to the English summary, and forward again without asking twice', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: englishSummary,
-      })
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'Show English' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Show English' }))
       expect(await screen.findByText('The article explains widgets.')).toBeInTheDocument()
       expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show Japanese' }))
-      expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
-      expect(api.translateSummary).toHaveBeenCalledTimes(1)
+      expect(api.getBookmark).toHaveBeenCalledTimes(1)
     })
 
-    it('keeps the English summary visible and disables the button while translating', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockReturnValue(new Promise(() => {}))
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-
-      await waitFor(() =>
-        expect(screen.getByRole('button', { name: /Translating/ })).toBeDisabled()
-      )
-      expect(screen.getByText('The article explains widgets.')).toBeInTheDocument()
-    })
-
-    it('keeps the English summary and offers another try when the translation fails', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockRejectedValue(new Error('API error: 502'))
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-
-      expect(await screen.findByText(/Couldn't translate the summary/)).toBeInTheDocument()
-      expect(screen.getByText('The article explains widgets.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Translate to Japanese' })).toBeEnabled()
-    })
-
-    it('drops a translation of a summary that has since been regenerated', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: englishSummary,
+    it('offers no translation button without a stored translation', async () => {
+      vi.mocked(api.getBookmark).mockResolvedValue({
+        ...bookmark,
+        summary: englishSummary,
+        labels: ['widgets'],
       })
-      vi.mocked(api.generateSummary).mockResolvedValue({ summary: 'A second English take.' })
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
+      expect(await screen.findByText('The article explains widgets.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Japanese|Translate/ })).not.toBeInTheDocument()
+    })
+
+    it('regenerating hides the old translation', async () => {
+      withStoredTranslation()
+      vi.mocked(api.generateSummary).mockResolvedValue({
+        summary: 'A second English take.',
+        labels: ['widgets'],
+      })
+      renderPage()
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Show Japanese' }))
       expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
 
       fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
 
       expect(await screen.findByText('A second English take.')).toBeInTheDocument()
       expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Translate to Japanese' })).toBeInTheDocument()
-    })
-
-    it('pairs the translation with the English the server actually translated', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: 'A newer English take, regenerated elsewhere.',
-      })
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-      expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Show English' }))
-
-      expect(
-        await screen.findByText('A newer English take, regenerated elsewhere.')
-      ).toBeInTheDocument()
-      expect(screen.queryByText('The article explains widgets.')).not.toBeInTheDocument()
-    })
-
-    it('replaces the topic chips along with the summary it adopts', async () => {
-      vi.mocked(api.getBookmark).mockResolvedValue({
-        ...bookmark,
-        summary: englishSummary,
-        labels: ['widgets'],
-      })
-      vi.mocked(api.translateSummary).mockResolvedValue({
-        translation: japaneseTranslation,
-        source: 'A newer English take, regenerated elsewhere.',
-        labels: ['gadgets'],
-      })
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-      expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
-
-      const chips = screen.getByTestId('bookmark-labels')
-      expect(chips).toHaveTextContent('gadgets')
-      expect(chips).not.toHaveTextContent('widgets')
-    })
-
-    it('clears the error when a retry succeeds', async () => {
-      withEnglishSummary()
-      vi.mocked(api.translateSummary)
-        .mockRejectedValueOnce(new Error('API error: 502'))
-        .mockResolvedValueOnce({ translation: japaneseTranslation, source: englishSummary })
-      renderPage()
-
-      fireEvent.click(await screen.findByRole('button', { name: 'Translate to Japanese' }))
-      expect(await screen.findByText(/Couldn't translate the summary/)).toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'Translate to Japanese' }))
-
-      expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
-      expect(screen.queryByText(/Couldn't translate the summary/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Japanese|English/ })).not.toBeInTheDocument()
     })
   })
 
@@ -738,72 +622,88 @@ describe('BookmarkPage summary polling', () => {
     expect(api.getBookmark).toHaveBeenCalledTimes(1)
   })
 
-  it('does not put back an older summary when one arrives while a translation is in flight', async () => {
+  it('picks up a translation stored after a summary it watched being generated', async () => {
+    const english = { ...bookmark, summary: 'Polled English summary.', labels: ['widgets'] }
     vi.mocked(api.getBookmark)
-      .mockResolvedValueOnce({ ...bookmark, summary: 'Older English.' })
-      .mockResolvedValue({
-        ...bookmark,
-        summary: 'Newer English, regenerated elsewhere.',
-        labels: ['widgets'],
-      })
-    let resolveTranslation: (value: { translation: string; source: string }) => void = () => {}
-    vi.mocked(api.translateSummary).mockReturnValue(
-      new Promise((resolve) => {
-        resolveTranslation = resolve
-      })
-    )
+      .mockResolvedValueOnce(bookmark)
+      .mockResolvedValueOnce(english)
+      .mockResolvedValue({ ...english, summaryTranslation: 'ポーリングで届いた訳。' })
     renderPage()
-    await flush()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Translate to Japanese' }))
     await flush()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
-    expect(screen.getByText('Newer English, regenerated elsewhere.')).toBeInTheDocument()
+    expect(screen.getByText('Polled English summary.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show Japanese' })).not.toBeInTheDocument()
 
     await act(async () => {
-      resolveTranslation({ translation: '古い方の訳。', source: 'Older English.' })
+      await vi.advanceTimersByTimeAsync(2000)
     })
-
-    expect(screen.getByText('Newer English, regenerated elsewhere.')).toBeInTheDocument()
-    expect(screen.queryByText('Older English.')).not.toBeInTheDocument()
-    expect(screen.queryByText('古い方の訳。')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Translate to Japanese' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
   })
 
-  it('does not report a translation failure against a summary it never attempted', async () => {
+  it('picks up the translation of a summary it just regenerated', async () => {
     vi.mocked(api.getBookmark)
-      .mockResolvedValueOnce({ ...bookmark, summary: 'Older English.' })
+      .mockResolvedValueOnce({ ...bookmark, summary: 'First take.', labels: ['widgets'] })
       .mockResolvedValue({
         ...bookmark,
-        summary: 'Newer English, regenerated elsewhere.',
+        summary: 'Second take.',
         labels: ['widgets'],
+        summaryTranslation: '二度目の訳。',
       })
-    let rejectTranslation: (reason: Error) => void = () => {}
-    vi.mocked(api.translateSummary).mockReturnValue(
-      new Promise((_resolve, reject) => {
-        rejectTranslation = reject
-      })
-    )
+    vi.mocked(api.generateSummary).mockResolvedValue({
+      summary: 'Second take.',
+      labels: ['widgets'],
+    })
     renderPage()
     await flush()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Translate to Japanese' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
     await flush()
+    expect(screen.getByText('Second take.')).toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
-    expect(screen.getByText('Newer English, regenerated elsewhere.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
+  })
+
+  it('does not poll for a translation when it loads with a summary and no translation', async () => {
+    vi.mocked(api.getBookmark).mockResolvedValue({
+      ...bookmark,
+      summary: 'An older English summary.',
+      labels: ['widgets'],
+    })
+    renderPage()
+    await flush()
 
     await act(async () => {
-      rejectTranslation(new Error('API error: 502'))
+      await vi.advanceTimersByTimeAsync(10000)
     })
 
-    expect(screen.queryByText(/Couldn't translate the summary/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Translate to Japanese' })).toBeEnabled()
+    expect(api.getBookmark).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops polling for a translation that never arrives', async () => {
+    vi.mocked(api.getBookmark)
+      .mockResolvedValueOnce(bookmark)
+      .mockResolvedValue({ ...bookmark, summary: 'Polled English summary.', labels: ['w'] })
+    renderPage()
+    await flush()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(screen.getByText('Polled English summary.')).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600000)
+    })
+    const calls = vi.mocked(api.getBookmark).mock.calls.length
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000)
+    })
+    expect(api.getBookmark).toHaveBeenCalledTimes(calls)
   })
 
   it('picks up summaries that finish after the old 60-second polling window', async () => {
@@ -1728,6 +1628,14 @@ describe('BookmarkPage video summaries', () => {
       expect(screen.getByText('The real video summary.')).toBeInTheDocument()
       expect(screen.queryByText(RUNNING_COPY)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      vi.mocked(api.getBookmark).mockResolvedValue({
+        ...video,
+        summary: 'The real video summary.',
+        labels: ['widgets'],
+        summaryTranslation: '本物の動画の要約。',
+      })
+      await advance(2000)
+      expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
       const countAfterLanding = vi.mocked(api.getBookmark).mock.calls.length
       await advance(20000)
       expect(api.getBookmark).toHaveBeenCalledTimes(countAfterLanding)
