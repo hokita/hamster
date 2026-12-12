@@ -11,6 +11,7 @@ import {
   saveVideoSummary,
   setReadState,
   setVideoSummaryState,
+  storeSummaryTranslation,
   takeSummarySlot,
   updateLabels,
   updateSummary,
@@ -207,5 +208,52 @@ describe('takeSummarySlot', () => {
     const startedAt = usage.data()?.startedAt as unknown[]
     expect(startedAt).toHaveLength(2)
     for (const entry of startedAt) expect(entry).toBeInstanceOf(Timestamp)
+  })
+})
+
+describe('storeSummaryTranslation', () => {
+  it('stores the translation for the current summary', async () => {
+    const { id } = await createBookmark('https://example.com/t1', 'T1')
+    await updateSummary(id, 'S')
+
+    expect(await storeSummaryTranslation(id, 'S', 'J')).toBe(true)
+    expect((await getBookmark(id))?.summaryTranslation).toBe('J')
+  })
+
+  it('does not store against a newer summary', async () => {
+    const { id } = await createBookmark('https://example.com/t2', 'T2')
+    await updateSummary(id, 'new')
+
+    expect(await storeSummaryTranslation(id, 'old', 'J')).toBe(false)
+    expect(await rawBookmark(id)).not.toHaveProperty('summaryTranslation')
+  })
+
+  it('does not recreate a deleted bookmark', async () => {
+    const { id } = await createBookmark('https://example.com/t3', 'T3')
+    await updateSummary(id, 'S')
+    await deleteBookmark(id)
+
+    expect(await storeSummaryTranslation(id, 'S', 'J')).toBe(false)
+    expect(await rawBookmark(id)).toBeUndefined()
+  })
+
+  it('is cleared by updateSummary', async () => {
+    const { id } = await createBookmark('https://example.com/t4', 'T4')
+    await updateSummary(id, 'S')
+    await storeSummaryTranslation(id, 'S', 'J')
+
+    await updateSummary(id, 'S2')
+
+    expect(await rawBookmark(id)).not.toHaveProperty('summaryTranslation')
+  })
+
+  it('is cleared by saveVideoSummary', async () => {
+    const { id } = await createBookmark('https://example.com/t5', 'T5')
+    await updateSummary(id, 'S')
+    await storeSummaryTranslation(id, 'S', 'J')
+
+    await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 'S2' })
+
+    expect(await rawBookmark(id)).not.toHaveProperty('summaryTranslation')
   })
 })
