@@ -94,11 +94,7 @@ import { summarizeShort } from '../services/shortSummarizer'
 import { checkVideo } from '../services/youtubeDataApi'
 import { watchVideo, VideoUnwatchableError, VideoNoContentError } from '../services/videoSummarizer'
 import { answerQuestion, isChatConfigured, ChatUnavailableError } from '../services/articleChat'
-import {
-  translate,
-  isTranslatorConfigured,
-  TranslatorUnavailableError,
-} from '../services/translator'
+import { translate } from '../services/translator'
 
 const app = express()
 app.use(express.json())
@@ -122,6 +118,23 @@ describe('GET /api/bookmarks', () => {
     expect(res.status).toBe(200)
     expect(res.body).toHaveLength(1)
     expect(res.body[0].title).toBe('Example')
+  })
+
+  it('leaves stored translations out of the list', async () => {
+    vi.mocked(db.listBookmarks).mockResolvedValue([
+      {
+        id: '1',
+        url: 'https://example.com',
+        title: 'Example',
+        summary: 'S',
+        summaryTranslation: 'J',
+        isRead: false,
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
+    ])
+    const res = await request(app).get('/api/bookmarks')
+    expect(res.body[0].summary).toBe('S')
+    expect(res.body[0]).not.toHaveProperty('summaryTranslation')
   })
 
   it('returns 500 when listBookmarks rejects', async () => {
@@ -294,6 +307,12 @@ describe('GET /api/bookmarks/:id', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual(bookmark)
     expect(db.getBookmark).toHaveBeenCalledWith('1')
+  })
+
+  it('includes a stored translation', async () => {
+    vi.mocked(db.getBookmark).mockResolvedValue({ ...bookmark, summaryTranslation: 'J' })
+    const res = await request(app).get('/api/bookmarks/1')
+    expect(res.body.summaryTranslation).toBe('J')
   })
 
   it('returns 404 for an unknown id', async () => {
@@ -1059,108 +1078,20 @@ describe('POST /api/bookmarks/:id/chat', () => {
 })
 
 describe('POST /api/bookmarks/:id/translation', () => {
-  const englishBookmark = {
-    id: '1',
-    url: 'https://example.com',
-    title: 'Example',
-    summary: 'An overview.\n\n## Key points\n- **A point** — with substance.',
-    createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  beforeEach(() => vi.clearAllMocks())
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(isTranslatorConfigured).mockReturnValue(true)
-    vi.mocked(db.getBookmark).mockResolvedValue(englishBookmark)
-    vi.mocked(translate).mockResolvedValue('概要。\n\n## 要点\n- **ある点** — 中身がある。')
-  })
-
-  it('translates the stored summary', async () => {
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({
-      translation: '概要。\n\n## 要点\n- **ある点** — 中身がある。',
-      source: englishBookmark.summary,
-    })
-    expect(translate).toHaveBeenCalledWith(englishBookmark.summary)
-  })
-
-  it('reports which summary it translated, so the client can tell if it has moved on', async () => {
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.body.source).toBe(englishBookmark.summary)
-  })
-
-  it('reports the labels that were on the bookmark it read, alongside that summary', async () => {
+  it('is gone: translations are made only after a summary is stored', async () => {
     vi.mocked(db.getBookmark).mockResolvedValue({
-      ...englishBookmark,
-      labels: ['widgets', 'costs'],
+      id: '1',
+      url: 'https://example.com',
+      title: 'Example',
+      summary: 'An overview.',
+      isRead: false,
+      createdAt: '2024-01-01T00:00:00.000Z',
     })
     const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.body.labels).toEqual(['widgets', 'costs'])
-  })
-
-  it('omits labels for a bookmark that has none', async () => {
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.body).not.toHaveProperty('labels')
-  })
-
-  it('ignores any text sent in the body and translates what is stored', async () => {
-    await request(app).post('/api/bookmarks/1/translation').send({ summary: 'Translate this' })
-    expect(translate).toHaveBeenCalledWith(englishBookmark.summary)
-  })
-
-  it('does not refetch the article, which the translation does not need', async () => {
-    await request(app).post('/api/bookmarks/1/translation')
-    expect(fetchArticleText).not.toHaveBeenCalled()
-  })
-
-  it('returns 404 for an unknown id', async () => {
-    vi.mocked(db.getBookmark).mockResolvedValue(null)
-    const res = await request(app).post('/api/bookmarks/nope/translation')
     expect(res.status).toBe(404)
     expect(translate).not.toHaveBeenCalled()
-  })
-
-  it('returns 409 when the bookmark has no summary to translate', async () => {
-    vi.mocked(db.getBookmark).mockResolvedValue({ ...englishBookmark, summary: undefined })
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(409)
-    expect(translate).not.toHaveBeenCalled()
-  })
-
-  it('returns 503 without calling Gemini when no API key is configured', async () => {
-    vi.mocked(isTranslatorConfigured).mockReturnValue(false)
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(503)
-    expect(translate).not.toHaveBeenCalled()
-  })
-
-  it('returns 503 when translate itself reports the key missing', async () => {
-    vi.mocked(translate).mockRejectedValue(new TranslatorUnavailableError())
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(503)
-  })
-
-  it('returns 502 and logs the cause when the translation fails', async () => {
-    vi.mocked(translate).mockRejectedValue(new Error('429 rate limited'))
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(502)
-    expect(res.body.error).not.toContain('429')
-    expect(consoleError).toHaveBeenCalled()
-    const logged = consoleError.mock.calls[0].map(String).join(' ')
-    expect(logged).toContain('429 rate limited')
-    expect(logged).toContain('1')
-  })
-
-  it('returns 500 when loading the bookmark fails', async () => {
-    vi.mocked(db.getBookmark).mockRejectedValue(new Error('firestore down'))
-    const res = await request(app).post('/api/bookmarks/1/translation')
-    expect(res.status).toBe(500)
-    expect(translate).not.toHaveBeenCalled()
-  })
-
-  it('does not store the translation', async () => {
-    await request(app).post('/api/bookmarks/1/translation')
-    expect(db.updateSummary).not.toHaveBeenCalled()
   })
 })
 

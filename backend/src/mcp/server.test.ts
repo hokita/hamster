@@ -257,6 +257,18 @@ describe('hamster MCP server', () => {
     expect(getBookmark).toHaveBeenCalledWith('abc123')
   })
 
+  it('open_bookmark leaves out a stored translation', async () => {
+    vi.mocked(getBookmark).mockResolvedValue({ ...bookmark, summaryTranslation: 'J' } as never)
+    vi.mocked(getTranscript).mockResolvedValue(null)
+    const result = await (
+      await connect()
+    ).callTool({
+      name: 'open_bookmark',
+      arguments: { id: 'abc123' },
+    })
+    expect(JSON.parse(textOf(result))).not.toHaveProperty('summaryTranslation')
+  })
+
   it('open_bookmark cuts a transcript at 100 000 characters', async () => {
     vi.mocked(getBookmark).mockResolvedValue(bookmark as never)
     vi.mocked(getTranscript).mockResolvedValue('x'.repeat(300_000))
