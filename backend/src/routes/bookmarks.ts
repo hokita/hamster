@@ -2,7 +2,7 @@ import { Router } from 'express'
 import type { Request, Response } from 'express'
 import * as db from '../services/firestore'
 import type { BookmarkDoc } from '../services/firestore'
-import { withoutTranslation } from '../services/withoutTranslation'
+import { withoutAudio, withoutTranslation } from '../services/withoutTranslation'
 import { fetchArticleText } from '../services/articleFetcher'
 import { parseYouTubeVideoId, isYouTubeSummariesEnabled } from '../services/youtube'
 import { saveBookmark } from '../services/bookmarkSave'
@@ -14,6 +14,35 @@ import {
 import type { SummaryGenerator } from '../services/summaryGeneration'
 import { answerQuestion, isChatConfigured, ChatUnavailableError } from '../services/articleChat'
 import type { ChatMessage } from '../services/articleChat'
+import {
+  BookmarkGoneError,
+  NoSpeechSourceError,
+  SourceChangedError,
+} from '../services/audioGeneration'
+import type { AudioGenerator } from '../services/audioGeneration'
+import type { AudioStore } from '../services/audioStore'
+import { SynthesisError } from '../services/tts'
+import type { SpeechLang } from '../services/tts'
+import { CapReachedError } from '../services/ttsUsageStore'
+import type { UsageStore } from '../services/ttsUsageStore'
+
+export interface AudioFeature {
+  generator: AudioGenerator
+  store: AudioStore
+  usage: UsageStore
+}
+
+export const AUDIO_URL_TTL_SEC = 3600
+const CHIRP3_HD_USD_PER_MILLION_CHARS = 30
+const JPY_PER_USD = 162
+
+function estimateJpy(chars: number): number {
+  return Math.round(((chars * CHIRP3_HD_USD_PER_MILLION_CHARS) / 1e6) * JPY_PER_USD)
+}
+
+function isSpeechLang(value: unknown): value is SpeechLang {
+  return value === 'en' || value === 'ja'
+}
 
 function withVideoId(bookmark: BookmarkDoc): BookmarkDoc & { videoId?: string } {
   const videoId = parseYouTubeVideoId(bookmark.url)
@@ -22,7 +51,9 @@ function withVideoId(bookmark: BookmarkDoc): BookmarkDoc & { videoId?: string } 
 
 export function createBookmarksRouter({
   summaries = createSummaryGenerator(),
-}: { summaries?: SummaryGenerator } = {}): Router {
+  audio = null,
+  now = () => new Date(),
+}: { summaries?: SummaryGenerator; audio?: AudioFeature | null; now?: () => Date } = {}): Router {
   const router = Router()
 
   router.get('/', async (_req: Request, res: Response) => {
@@ -59,7 +90,7 @@ export function createBookmarksRouter({
         res.status(404).json({ error: 'Bookmark not found' })
         return
       }
-      res.json(withVideoId(bookmark))
+      res.json(withVideoId(withoutAudio(bookmark)))
     } catch {
       res.status(500).json({ error: 'Failed to load bookmark' })
     }
@@ -68,9 +99,70 @@ export function createBookmarksRouter({
   router.delete('/:id', async (req: Request, res: Response) => {
     try {
       await db.deleteBookmark(req.params.id)
-      res.status(204).end()
     } catch {
       res.status(500).json({ error: 'Failed to delete bookmark' })
+      return
+    }
+    if (audio) {
+      await audio.store.removeAll(req.params.id).catch((error: unknown) => {
+        console.error(`removing audio for deleted bookmark ${req.params.id} failed:`, error)
+      })
+    }
+    res.status(204).end()
+  })
+
+  router.post('/:id/audio', async (req: Request, res: Response) => {
+    if (!audio) {
+      res.status(503).json({ error: 'Read-aloud is not configured', code: 'audio_disabled' })
+      return
+    }
+    const { lang } = (req.body ?? {}) as { lang?: unknown }
+    if (!isSpeechLang(lang)) {
+      res.status(400).json({ error: "lang must be 'en' or 'ja'" })
+      return
+    }
+    let bookmark
+    try {
+      bookmark = await db.getBookmark(req.params.id)
+    } catch {
+      res.status(500).json({ error: 'Failed to load bookmark' })
+      return
+    }
+    if (!bookmark) {
+      res.status(404).json({ error: 'Bookmark not found' })
+      return
+    }
+
+    try {
+      const meta = await audio.generator.getOrCreate(bookmark, lang)
+      const url = await audio.store.signedUrl(meta.path, AUDIO_URL_TTL_SEC)
+      const usage = await audio.usage.getUsage()
+      res.json({
+        url,
+        durationSec: meta.durationSec,
+        expiresAt: new Date(now().getTime() + AUDIO_URL_TTL_SEC * 1000).toISOString(),
+        usage,
+      })
+    } catch (error) {
+      if (error instanceof NoSpeechSourceError) {
+        res.status(409).json({ error: error.message, code: 'no_source' })
+      } else if (error instanceof CapReachedError) {
+        res.status(409).json({
+          error: error.message,
+          code: 'free_tier_cap',
+          chars: error.chars,
+          estimateJpy: estimateJpy(error.chars),
+          usage: error.usage,
+        })
+      } else if (error instanceof BookmarkGoneError) {
+        res.status(404).json({ error: 'Bookmark not found' })
+      } else if (error instanceof SourceChangedError) {
+        res.status(409).json({ error: error.message, code: 'source_changed' })
+      } else {
+        console.error(`read-aloud audio failed for bookmark ${bookmark.id}:`, error)
+        const code = error instanceof SynthesisError ? 'synthesis_failed' : 'audio_failed'
+        res.status(502).json({ error: 'Failed to make the audio', code })
+      }
     }
   })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import request from 'supertest'
-import { createApp } from './app'
+import { audioFeatureFromEnv, createApp, freeCharsFromEnv } from './app'
 
 describe('GET /health', () => {
   it('returns ok', async () => {
@@ -102,5 +102,25 @@ describe('POST /mcp', () => {
 
   it('accepts initialize with the right token', async () => {
     expect((await post(`Bearer ${token}`)).status).toBe(200)
+  })
+})
+
+describe('read-aloud configuration', () => {
+  it('is off when AUDIO_BUCKET is unset', () => {
+    expect(audioFeatureFromEnv({})).toBeNull()
+    expect(audioFeatureFromEnv({ AUDIO_BUCKET: '' })).toBeNull()
+  })
+
+  it('reads the free character limit, defaulting to one million', () => {
+    expect(freeCharsFromEnv({})).toBe(1_000_000)
+    expect(freeCharsFromEnv({ TTS_FREE_CHARS: '988000' })).toBe(988_000)
+    expect(freeCharsFromEnv({ TTS_FREE_CHARS: 'lots' })).toBe(1_000_000)
+    expect(freeCharsFromEnv({ TTS_FREE_CHARS: '0' })).toBe(1_000_000)
+    expect(freeCharsFromEnv({ TTS_FREE_CHARS: '1.5' })).toBe(1_000_000)
+  })
+
+  it('requires authentication for the usage api', async () => {
+    const res = await request(createApp()).get('/api/tts/usage')
+    expect(res.status).toBe(401)
   })
 })
