@@ -66,6 +66,27 @@ function audioEl(): HTMLAudioElement {
 const onUsage = vi.fn()
 let play: ReturnType<typeof vi.spyOn>
 
+function installMediaSession() {
+  const handlers = new Map<string, MediaSessionActionHandler | null>()
+  Object.defineProperty(navigator, 'mediaSession', {
+    configurable: true,
+    value: {
+      metadata: null,
+      playbackState: 'none',
+      setActionHandler: (name: string, handler: MediaSessionActionHandler | null) =>
+        handlers.set(name, handler),
+      setPositionState: () => undefined,
+    },
+  })
+  vi.stubGlobal(
+    'MediaMetadata',
+    class {
+      constructor(readonly init: unknown) {}
+    }
+  )
+  return handlers
+}
+
 function renderPlayer() {
   return render(
     <PlayerProvider onUsage={onUsage}>
@@ -102,6 +123,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'mediaSession')
 })
 
 describe('PlayerProvider', () => {
@@ -470,40 +493,70 @@ describe('PlayerProvider', () => {
   })
 
   it('pauses the audio when the lock-screen next track is pressed on the last item', async () => {
-    const handlers = new Map<string, MediaSessionActionHandler | null>()
-    Object.defineProperty(navigator, 'mediaSession', {
-      configurable: true,
-      value: {
-        metadata: null,
-        playbackState: 'none',
-        setActionHandler: (name: string, handler: MediaSessionActionHandler | null) =>
-          handlers.set(name, handler),
-        setPositionState: () => undefined,
-      },
-    })
-    vi.stubGlobal(
-      'MediaMetadata',
-      class {
-        constructor(readonly init: unknown) {}
-      }
-    )
-    try {
-      renderPlayer()
-      act(() => player.playQueue([items[0]], 0))
-      await flush()
-      fire('playing')
-      const pause = vi.mocked(HTMLMediaElement.prototype.pause)
-      pause.mockClear()
+    const handlers = installMediaSession()
+    renderPlayer()
+    act(() => player.playQueue([items[0]], 0))
+    await flush()
+    fire('playing')
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+    pause.mockClear()
 
-      act(() => handlers.get('nexttrack')?.({ action: 'nexttrack' }))
-      await flush()
+    act(() => handlers.get('nexttrack')?.({ action: 'nexttrack' }))
+    await flush()
 
-      expect(pause).toHaveBeenCalledTimes(1)
-      expect(screen.getByTestId('current')).toHaveTextContent('none')
-    } finally {
-      vi.unstubAllGlobals()
-      Reflect.deleteProperty(navigator, 'mediaSession')
-    }
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('current')).toHaveTextContent('none')
+  })
+
+  it('unbinds the lock-screen controls while the next item is loading', async () => {
+    const handlers = installMediaSession()
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('playing')
+    vi.mocked(api.createAudio).mockImplementation(() => new Promise<AudioResult>(() => undefined))
+
+    act(() => player.next())
+    await flush()
+
+    expect(handlers.get('play')).toBeNull()
+    expect(handlers.get('nexttrack')).toBeNull()
+  })
+
+  it('does not resume the outgoing summary from a stale lock-screen play', async () => {
+    const handlers = installMediaSession()
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('playing')
+    const stalePlay = handlers.get('play')
+    vi.mocked(api.createAudio).mockImplementation(() => new Promise<AudioResult>(() => undefined))
+    act(() => player.next())
+    await flush()
+    play.mockClear()
+
+    act(() => stalePlay?.({ action: 'play' }))
+
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('does not resume the outgoing summary after the next item blocks at the cap', async () => {
+    const handlers = installMediaSession()
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('playing')
+    const stalePlay = handlers.get('play')
+    vi.mocked(api.createAudio).mockRejectedValue(capError())
+    act(() => player.next())
+    await flush()
+    play.mockClear()
+
+    act(() => stalePlay?.({ action: 'play' }))
+    act(() => player.toggle())
+
+    expect(screen.getByTestId('status')).toHaveTextContent('blocked')
+    expect(play).not.toHaveBeenCalled()
   })
 
   it('pauses the outgoing audio when the next item hits the cap', async () => {

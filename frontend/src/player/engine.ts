@@ -148,7 +148,13 @@ export function createPlayerEngine({
     target.playbackRate = snapshot.rate
   }
 
+  function releaseSession() {
+    unbindSession()
+    unbindSession = () => undefined
+  }
+
   function playFrom(target: HTMLAudioElement) {
+    if (!isActive(target)) return
     target.play().catch(() => {
       if (target.src === activeUrl) update({ status: 'paused' })
     })
@@ -157,7 +163,7 @@ export function createPlayerEngine({
   function startItem(item: QueueItem, url: string) {
     if (!audio) return
     const target = audio
-    unbindSession()
+    releaseSession()
     unbindSession = bindMediaSession(target, item, {
       play: () => playFrom(target),
       pause: () => target.pause(),
@@ -180,8 +186,7 @@ export function createPlayerEngine({
     index = -1
     queue = []
     activeUrl = null
-    unbindSession()
-    unbindSession = () => undefined
+    releaseSession()
     update({ status: 'idle', current: null, position: 0, duration: 0, blocked: null, error: null })
   }
 
@@ -203,6 +208,7 @@ export function createPlayerEngine({
     index = at
     retriedAfterError = false
     if (audio && isActive(audio)) audio.pause()
+    releaseSession()
     activeUrl = null
     update({
       status: 'loading',
