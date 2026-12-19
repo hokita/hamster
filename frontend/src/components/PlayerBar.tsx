@@ -30,7 +30,7 @@ function statusLine(player: PlayerApi): string {
 }
 
 const ICON_BUTTON =
-  'flex h-10 min-w-10 items-center justify-center gap-1 rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
+  'flex h-10 min-w-9 items-center justify-center gap-1 rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
 
 export default function PlayerBar() {
   const player = useOptionalPlayer()
@@ -62,7 +62,7 @@ export default function PlayerBar() {
           >
             <div className="h-1 rounded-full bg-gray-900" style={{ width: `${percent}%` }} />
           </div>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex items-center gap-1 sm:gap-2">
             <div className="min-w-0 flex-1">
               <p className="m-0 truncate text-sm font-medium text-gray-900">
                 {player.current.title}
@@ -78,7 +78,7 @@ export default function PlayerBar() {
               aria-label={`Back ${SEEK_BACK_SEC} seconds`}
               onClick={() => player.seekBy(-SEEK_BACK_SEC)}
               disabled={!canControl}
-              className={`${ICON_BUTTON} hidden min-[400px]:flex text-sm`}
+              className={`${ICON_BUTTON} text-sm`}
             >
               <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
               <span aria-hidden="true">{SEEK_BACK_SEC}</span>
@@ -111,7 +111,7 @@ export default function PlayerBar() {
               aria-label={`Forward ${SEEK_FORWARD_SEC} seconds`}
               onClick={() => player.seekBy(SEEK_FORWARD_SEC)}
               disabled={!canControl}
-              className={`${ICON_BUTTON} hidden min-[400px]:flex text-sm`}
+              className={`${ICON_BUTTON} text-sm`}
             >
               <span aria-hidden="true">{SEEK_FORWARD_SEC}</span>
               <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
@@ -146,7 +146,7 @@ export default function PlayerBar() {
               type="button"
               aria-label="Close player"
               onClick={player.stop}
-              className={`${ICON_BUTTON} text-gray-400`}
+              className={`${ICON_BUTTON} hidden sm:flex text-gray-400`}
             >
               <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
             </button>

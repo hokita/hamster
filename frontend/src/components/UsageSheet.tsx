@@ -52,7 +52,7 @@ export default function UsageSheet({
         aria-modal="true"
         aria-labelledby="usage-sheet-title"
         onKeyDown={onKeyDown}
-        className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[22rem] sm:rounded-xl sm:p-5"
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem] sm:rounded-xl sm:p-5"
       >
         <div
           aria-hidden="true"
@@ -63,7 +63,9 @@ export default function UsageSheet({
             Read-aloud usage
           </h2>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">{monthName(usage.month)} · Chirp 3 HD</span>
+            <span className="whitespace-nowrap text-xs text-gray-500">
+              {monthName(usage.month)} · Chirp 3 HD
+            </span>
             <button
               type="button"
               onClick={onClose}
