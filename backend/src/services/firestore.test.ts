@@ -261,6 +261,7 @@ describe('updateSummary', () => {
       shortSummary: 'DELETE_SENTINEL',
       labels: 'DELETE_SENTINEL',
       summaryTranslation: 'DELETE_SENTINEL',
+      audio: 'DELETE_SENTINEL',
     })
   })
 })
@@ -564,6 +565,7 @@ describe('separate summary storage', () => {
       shortSummary: 'Short summary.',
       labels: 'DELETE_SENTINEL',
       summaryTranslation: 'DELETE_SENTINEL',
+      audio: 'DELETE_SENTINEL',
     })
   })
 
@@ -630,6 +632,7 @@ describe('saveVideoSummary', () => {
         shortSummary: 'SS',
         labels: 'DELETE_SENTINEL',
         summaryTranslation: 'DELETE_SENTINEL',
+        audio: 'DELETE_SENTINEL',
         videoSummaryState: 'DELETE_SENTINEL',
         title: 'Talk',
       }
@@ -826,5 +829,57 @@ describe('storeSummaryTranslation', () => {
     })
 
     expect(await getBookmark('abc')).toMatchObject({ summary: 'S', summaryTranslation: 'J' })
+  })
+})
+
+describe('audio pointers', () => {
+  const createdAt = new Date('2026-12-19T00:00:00.000Z')
+  const valid = {
+    path: 'audio/abc/en-h1.mp3',
+    sourceHash: 'h1',
+    durationSec: 236.7,
+    createdAt: { toDate: () => createdAt },
+  }
+
+  function withAudio(audio: unknown) {
+    mockDocGet.mockResolvedValue({
+      exists: true,
+      id: 'abc',
+      data: () => ({
+        url: 'https://example.com',
+        title: 'Example',
+        createdAt: { toDate: () => fixedDate },
+        audio,
+      }),
+    })
+  }
+
+  it('reads a stored audio pointer per language', async () => {
+    withAudio({ en: valid })
+
+    expect((await getBookmark('abc'))?.audio).toEqual({
+      en: {
+        path: 'audio/abc/en-h1.mp3',
+        sourceHash: 'h1',
+        durationSec: 236.7,
+        createdAt: '2026-12-19T00:00:00.000Z',
+      },
+    })
+  })
+
+  it('drops malformed entries and unknown languages', async () => {
+    withAudio({
+      en: { ...valid, durationSec: 'long' },
+      ja: { ...valid, path: 42 },
+      fr: valid,
+    })
+
+    expect(await getBookmark('abc')).not.toHaveProperty('audio')
+  })
+
+  it('keeps the valid language when the other is malformed', async () => {
+    withAudio({ en: { ...valid, createdAt: 'yesterday' }, ja: valid })
+
+    expect(Object.keys((await getBookmark('abc'))?.audio ?? {})).toEqual(['ja'])
   })
 })
