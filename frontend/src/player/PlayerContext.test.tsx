@@ -359,4 +359,35 @@ describe('PlayerProvider', () => {
 
     expect(screen.getByTestId('current')).toHaveTextContent('b')
   })
+
+  it('pauses the outgoing audio when moving on before the next url is ready', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    vi.mocked(api.createAudio).mockImplementation(() => new Promise<AudioResult>(() => undefined))
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+    pause.mockClear()
+
+    act(() => player.next())
+    await flush()
+
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('current')).toHaveTextContent('b')
+    expect(screen.getByTestId('status')).toHaveTextContent('loading')
+  })
+
+  it('pauses the outgoing audio when the next item hits the cap', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    vi.mocked(api.createAudio).mockRejectedValue(capError())
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+    pause.mockClear()
+
+    act(() => player.next())
+    await flush()
+
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('status')).toHaveTextContent('blocked')
+  })
 })

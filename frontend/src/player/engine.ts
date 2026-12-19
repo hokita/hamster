@@ -197,6 +197,7 @@ export function createPlayerEngine({
     token++
     index = at
     retriedAfterError = false
+    if (audio && isActive(audio)) audio.pause()
     activeUrl = null
     update({
       status: 'loading',
