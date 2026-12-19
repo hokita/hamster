@@ -9,6 +9,7 @@ import BookmarksPage from './pages/BookmarksPage'
 import BookmarkPage from './pages/BookmarkPage'
 import { PlayerProvider } from './player/PlayerContext'
 import PlayerBar from './components/PlayerBar'
+import CapDialog from './components/CapDialog'
 import { UsageProvider } from './usage/UsageContext'
 import { useUsage } from './usage/useUsage'
 
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <PlayerBar />
+          <CapDialog />
         </AudioShell>
       </UsageProvider>
     </BrowserRouter>

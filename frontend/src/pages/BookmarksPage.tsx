@@ -15,6 +15,8 @@ import BookmarkList from '../components/BookmarkList'
 import { useOptionalPlayer } from '../player/usePlayer'
 import { buildUnreadQueue } from '../player/queue'
 import { useUsage } from '../usage/useUsage'
+import UsageChip from '../components/UsageChip'
+import UsageBanner from '../components/UsageBanner'
 
 function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
   return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
@@ -245,14 +247,18 @@ export default function BookmarksPage() {
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center justify-between px-4 pt-6 pb-4 border-b border-gray-200">
         <h1 className="text-2xl font-bold">hamster</h1>
-        <button
-          onClick={() => signOut(auth)}
-          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
-        >
-          <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
-          Sign out
-        </button>
+        <div className="flex items-center gap-3">
+          <UsageChip />
+          <button
+            onClick={() => signOut(auth)}
+            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
+          >
+            <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
       </div>
+      <UsageBanner />
       {error && (
         <div className="mx-4 mt-4 flex items-center gap-2 bg-red-50 border border-red-200 rounded-md px-3 py-2 text-red-700 text-sm">
           <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />

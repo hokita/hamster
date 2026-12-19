@@ -27,6 +27,11 @@ export function buildUnreadQueue(
     .filter((b): b is Bookmark & { summary: string } => Boolean(b.summary))
     .filter((b) => !b.isRead || b.id === startId)
     .map(toQueueItem)
-  const start = startId ? Math.max(0, items.findIndex((item) => item.id === startId)) : 0
+  const start = startId
+    ? Math.max(
+        0,
+        items.findIndex((item) => item.id === startId)
+      )
+    : 0
   return { items, start }
 }
