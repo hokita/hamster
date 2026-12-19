@@ -117,10 +117,10 @@ export const api = {
         method: 'POST',
       }
     ),
-  createAudio: (id: string, lang: SpeechLang) =>
+  createAudio: (id: string, lang: SpeechLang, options?: { savedOnly?: boolean }) =>
     request<AudioResult>(`/api/bookmarks/${id}/audio`, {
       method: 'POST',
-      body: JSON.stringify({ lang }),
+      body: JSON.stringify({ lang, ...(options?.savedOnly ? { savedOnly: true } : {}) }),
     }),
   getTtsUsage: () => request<UsageSummary>('/api/tts/usage'),
   updateTtsSettings: (settings: { hardStop?: boolean; allowPaidThisMonth?: boolean }) =>

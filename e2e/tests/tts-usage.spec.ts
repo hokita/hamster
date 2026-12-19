@@ -50,6 +50,27 @@ test.describe('read-aloud usage meter', () => {
     expect(await countDocuments('ttsUsage')).toBe(0)
   })
 
+  test('plays saved audio only, without making audio for a later item that would fit', async ({
+    page,
+  }) => {
+    await seedUsageMonth(999_990)
+    await seedBookmark({ url: 'https://small.example.com/', title: 'Small one', summary: 'Hi.' })
+    await seedBookmark({
+      url: 'https://first.example.com/',
+      title: 'First article',
+      summary: 'The first summary is longer than what is left.',
+    })
+    await signIn(page)
+
+    await page.getByRole('button', { name: 'Play unread (2)' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Free read-aloud limit reached' })
+    await expect(dialog).toContainText('“First article” has no saved audio')
+    await dialog.getByRole('button', { name: 'Play saved audio only' }).click()
+
+    await expect(page.getByRole('region', { name: 'Audio player' })).toHaveCount(0)
+    expect(await countDocuments('ttsUsage')).toBe(0)
+  })
+
   test('makes paid audio after the user allows it', async ({ page }) => {
     await seedUsageMonth(1_000_000)
     await seedBookmark({

@@ -116,9 +116,13 @@ export function createBookmarksRouter({
       res.status(503).json({ error: 'Read-aloud is not configured', code: 'audio_disabled' })
       return
     }
-    const { lang } = (req.body ?? {}) as { lang?: unknown }
+    const { lang, savedOnly } = (req.body ?? {}) as { lang?: unknown; savedOnly?: unknown }
     if (!isSpeechLang(lang)) {
       res.status(400).json({ error: "lang must be 'en' or 'ja'" })
+      return
+    }
+    if (savedOnly !== undefined && typeof savedOnly !== 'boolean') {
+      res.status(400).json({ error: 'savedOnly must be a boolean' })
       return
     }
     let bookmark
@@ -134,7 +138,13 @@ export function createBookmarksRouter({
     }
 
     try {
-      const meta = await audio.generator.getOrCreate(bookmark, lang)
+      const meta = savedOnly
+        ? await audio.generator.getSaved(bookmark, lang)
+        : await audio.generator.getOrCreate(bookmark, lang)
+      if (meta === null) {
+        res.status(409).json({ error: 'This summary has no saved audio', code: 'not_saved' })
+        return
+      }
       const url = await audio.store.signedUrl(meta.path, AUDIO_URL_TTL_SEC)
       const usage = await audio.usage.getUsage()
       res.json({

@@ -283,4 +283,46 @@ describe('createAudioGenerator', () => {
 
     expect(usage.reserve).toHaveBeenCalledTimes(2)
   })
+
+  describe('getSaved', () => {
+    const stored: AudioMeta = {
+      path: 'audio/b1/en-x.mp3',
+      sourceHash: sourceHash(SUMMARY),
+      durationSec: 9,
+      createdAt: '2026-12-18T00:00:00.000Z',
+    }
+
+    it('returns stored audio and records a cache hit', async () => {
+      const meta = await generator().getSaved(bookmark({ audio: { en: stored } }), 'en')
+
+      expect(meta).toBe(stored)
+      expect(usage.recordCacheHit).toHaveBeenCalledTimes(1)
+    })
+
+    it('makes no reservation and no synthesize call when nothing is saved', async () => {
+      await expect(generator().getSaved(bookmark(), 'en')).resolves.toBeNull()
+
+      expect(usage.reserve).not.toHaveBeenCalled()
+      expect(synthesize).not.toHaveBeenCalled()
+      expect(store.save).not.toHaveBeenCalled()
+    })
+
+    it('treats audio of an older summary or an expired object as not saved', async () => {
+      const g = generator()
+      await expect(
+        g.getSaved(bookmark({ audio: { en: { ...stored, sourceHash: 'old' } } }), 'en')
+      ).resolves.toBeNull()
+      const expired = new Date(NOW.getTime() - AUDIO_MAX_AGE_MS).toISOString()
+      await expect(
+        g.getSaved(bookmark({ audio: { en: { ...stored, createdAt: expired } } }), 'en')
+      ).resolves.toBeNull()
+      expect(synthesize).not.toHaveBeenCalled()
+    })
+
+    it('throws NoSpeechSourceError when the language has no text', async () => {
+      await expect(generator().getSaved(bookmark(), 'ja')).rejects.toBeInstanceOf(
+        NoSpeechSourceError
+      )
+    })
+  })
 })

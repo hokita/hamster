@@ -34,6 +34,7 @@ export class SourceChangedError extends Error {
 
 export interface AudioGenerator {
   getOrCreate(bookmark: BookmarkDoc, lang: SpeechLang): Promise<AudioMeta>
+  getSaved(bookmark: BookmarkDoc, lang: SpeechLang): Promise<AudioMeta | null>
 }
 
 interface AudioDb {
@@ -119,6 +120,15 @@ export function createAudioGenerator({
   }
 
   return {
+    async getSaved(bookmark, lang) {
+      const source = speechSource(bookmark, lang)
+      if (source === null) throw new NoSpeechSourceError()
+      const stored = bookmark.audio?.[lang]
+      if (!isFresh(stored, sourceHash(source))) return null
+      recordCacheHit()
+      return stored
+    },
+
     async getOrCreate(bookmark, lang) {
       const source = speechSource(bookmark, lang)
       if (source === null) throw new NoSpeechSourceError()

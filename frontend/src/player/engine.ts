@@ -120,7 +120,11 @@ export function createPlayerEngine({
 
   async function resolve(item: QueueItem): Promise<Resolved> {
     try {
-      const result = await api.createAudio(item.id, item.lang)
+      const result = await api.createAudio(
+        item.id,
+        item.lang,
+        savedOnly ? { savedOnly: true } : undefined
+      )
       onUsage(result.usage)
       const entry: Resolved = {
         kind: 'url',
@@ -235,7 +239,10 @@ export function createPlayerEngine({
       })
       .catch((error: unknown) => {
         if (ticket !== token) return
-        if (error instanceof ApiError && (error.code === 'no_source' || error.status === 404)) {
+        if (
+          error instanceof ApiError &&
+          (error.code === 'no_source' || error.code === 'not_saved' || error.status === 404)
+        ) {
           loadIndex(at + 1)
           return
         }

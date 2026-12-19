@@ -245,6 +245,15 @@ describe('api.createAudio', () => {
     )
   })
 
+  it('asks for saved audio only when told to', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
+    await api.createAudio('b1', 'en', { savedOnly: true })
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/bookmarks/b1/audio'),
+      expect.objectContaining({ body: JSON.stringify({ lang: 'en', savedOnly: true }) })
+    )
+  })
+
   it('keeps the error body so the cap details reach the caller', async () => {
     const body = { code: 'free_tier_cap', chars: 3490, estimateJpy: 17, usage }
     mockFetch.mockResolvedValue({ ok: false, status: 409, json: async () => body })

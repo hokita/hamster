@@ -62,7 +62,7 @@ const bookmark: BookmarkDoc = {
 
 function feature() {
   return {
-    generator: { getOrCreate: vi.fn() },
+    generator: { getOrCreate: vi.fn(), getSaved: vi.fn() },
     store: {
       save: vi.fn(),
       signedUrl: vi.fn(async () => 'https://signed.example/a'),
@@ -131,6 +131,55 @@ describe('POST /api/bookmarks/:id/audio', () => {
     })
     expect(audio.generator.getOrCreate).toHaveBeenCalledWith(bookmark, 'en')
     expect(audio.store.signedUrl).toHaveBeenCalledWith('audio/b1/en-h.mp3', 3600)
+  })
+
+  it.each([
+    { lang: 'en', savedOnly: 'yes' },
+    { lang: 'en', savedOnly: 1 },
+    { lang: 'en', savedOnly: null },
+  ])('answers 400 for a non-boolean savedOnly: %j', async (body) => {
+    const res = await request(appWith(audio)).post('/api/bookmarks/b1/audio').send(body)
+    expect(res.status).toBe(400)
+    expect(audio.generator.getSaved).not.toHaveBeenCalled()
+    expect(audio.generator.getOrCreate).not.toHaveBeenCalled()
+  })
+
+  it('returns saved audio without generating when savedOnly is set', async () => {
+    audio.generator.getSaved.mockResolvedValue(bookmark.audio?.en)
+
+    const res = await request(appWith(audio))
+      .post('/api/bookmarks/b1/audio')
+      .send({ lang: 'en', savedOnly: true })
+
+    expect(res.status).toBe(200)
+    expect(res.body.url).toBe('https://signed.example/a')
+    expect(audio.generator.getSaved).toHaveBeenCalledWith(bookmark, 'en')
+    expect(audio.generator.getOrCreate).not.toHaveBeenCalled()
+  })
+
+  it('answers 409 not_saved with no reservation or synthesis when nothing is saved', async () => {
+    audio.generator.getSaved.mockResolvedValue(null)
+
+    const res = await request(appWith(audio))
+      .post('/api/bookmarks/b1/audio')
+      .send({ lang: 'en', savedOnly: true })
+
+    expect(res.status).toBe(409)
+    expect(res.body.code).toBe('not_saved')
+    expect(audio.generator.getOrCreate).not.toHaveBeenCalled()
+    expect(audio.usage.reserve).not.toHaveBeenCalled()
+    expect(audio.store.signedUrl).not.toHaveBeenCalled()
+  })
+
+  it('generates as usual when savedOnly is false', async () => {
+    audio.generator.getOrCreate.mockResolvedValue(bookmark.audio?.en)
+
+    const res = await request(appWith(audio))
+      .post('/api/bookmarks/b1/audio')
+      .send({ lang: 'en', savedOnly: false })
+
+    expect(res.status).toBe(200)
+    expect(audio.generator.getSaved).not.toHaveBeenCalled()
   })
 
   it('answers 409 no_source when there is no text in that language', async () => {

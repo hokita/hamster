@@ -132,7 +132,7 @@ describe('PlayerProvider', () => {
     act(() => player.playQueue(items, 0))
     await flush()
 
-    expect(api.createAudio).toHaveBeenCalledWith('a', 'en')
+    expect(api.createAudio).toHaveBeenCalledWith('a', 'en', undefined)
     expect(audioEl().src).toBe('https://signed/a.mp3')
     expect(play).toHaveBeenCalled()
     expect(onUsage).toHaveBeenCalledWith(usage)
@@ -151,7 +151,7 @@ describe('PlayerProvider', () => {
     await flush()
 
     expect(api.createAudio).toHaveBeenCalledTimes(2)
-    expect(api.createAudio).toHaveBeenLastCalledWith('b', 'ja')
+    expect(api.createAudio).toHaveBeenLastCalledWith('b', 'ja', undefined)
   })
 
   it('advances synchronously on ended with a prefetched url', async () => {
@@ -291,10 +291,11 @@ describe('PlayerProvider', () => {
     expect(audioEl().src).toBe('https://signed/a.mp3')
   })
 
-  it('plays saved audio only after the cap, skipping items that need new audio', async () => {
-    vi.mocked(api.createAudio).mockImplementation(async (id: string) => {
+  it('asks only for saved audio after the cap and skips items without it', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id, _lang, options) => {
+      if (!options?.savedOnly) throw capError()
       if (id === 'c') return audioResult(id)
-      throw capError()
+      throw new ApiError(409, 'not_saved')
     })
     renderPlayer()
     act(() => player.playQueue(items, 0))
@@ -306,6 +307,55 @@ describe('PlayerProvider', () => {
 
     expect(screen.getByTestId('current')).toHaveTextContent('c')
     expect(player.blocked).toBeNull()
+    expect(api.createAudio).toHaveBeenCalledWith('b', 'ja', { savedOnly: true })
+    expect(api.createAudio).toHaveBeenCalledWith('c', 'en', { savedOnly: true })
+  })
+
+  it('prefetches in saved-only mode with savedOnly too', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id, _lang, options) => {
+      if (!options?.savedOnly) throw capError()
+      return audioResult(id)
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    act(() => player.playSavedOnly())
+    await flush()
+    fire('playing')
+    await flush()
+
+    expect(api.createAudio).toHaveBeenLastCalledWith('c', 'en', { savedOnly: true })
+  })
+
+  it('ends the queue when no later item has saved audio', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (_id, _lang, options) => {
+      throw options?.savedOnly ? new ApiError(409, 'not_saved') : capError()
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    act(() => player.playSavedOnly())
+    await flush()
+
+    expect(screen.getByTestId('status')).toHaveTextContent('idle')
+  })
+
+  it('goes back to normal requests on a new queue', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id, _lang, options) => {
+      if (!options?.savedOnly && id === 'a') throw capError()
+      return audioResult(id)
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    act(() => player.playSavedOnly())
+    await flush()
+    vi.mocked(api.createAudio).mockClear()
+
+    act(() => player.playQueue([items[2]], 0))
+    await flush()
+
+    expect(api.createAudio).toHaveBeenCalledWith('c', 'en', undefined)
   })
 
   it('stops the queue on free_tier_cap from a prefetch without retrying', async () => {
