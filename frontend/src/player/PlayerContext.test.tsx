@@ -274,8 +274,18 @@ describe('PlayerProvider', () => {
     expect(api.createAudio).toHaveBeenCalledTimes(2)
   })
 
+  it('starts a regenerated summary from the beginning', async () => {
+    localStorage.setItem('hamster.tts.pos.a.en.a1', '61')
+    renderPlayer()
+    act(() => player.playQueue([{ ...items[0], rev: 'a2' }], 0))
+    await flush()
+    fire('loadedmetadata')
+
+    expect(audioEl().currentTime).toBe(0)
+  })
+
   it('resumes a saved position', async () => {
-    localStorage.setItem('hamster.tts.pos.a.en', '61')
+    localStorage.setItem('hamster.tts.pos.a.en.a1', '61')
     renderPlayer()
     act(() => player.playQueue(items, 0))
     await flush()

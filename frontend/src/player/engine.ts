@@ -172,7 +172,7 @@ export function createPlayerEngine({
       next,
       previous,
     })
-    const saved = loadPosition(item.id, item.lang)
+    const saved = loadPosition(item.id, item.lang, item.rev)
     pendingSeek = saved > 0 ? saved : null
     activeUrl = url
     target.src = url
@@ -279,7 +279,7 @@ export function createPlayerEngine({
   function onEnded() {
     const item = queue[index]
     if (!item) return
-    clearPosition(item.id, item.lang)
+    clearPosition(item.id, item.lang, item.rev)
     markRead(item.id)
     const at = index + 1
     const nextItem = queue[at]
@@ -374,7 +374,7 @@ export function createPlayerEngine({
           () => {
             if (!isActive(target) || target.ended) return
             const item = queue[index]
-            if (item) savePosition(item.id, item.lang, target.currentTime)
+            if (item) savePosition(item.id, item.lang, item.rev, target.currentTime)
             update({ status: 'paused' })
           },
         ],
@@ -385,7 +385,7 @@ export function createPlayerEngine({
             const item = queue[index]
             if (item && Math.abs(target.currentTime - lastSavedAt) >= SAVE_EVERY_SEC) {
               lastSavedAt = target.currentTime
-              savePosition(item.id, item.lang, target.currentTime)
+              savePosition(item.id, item.lang, item.rev, target.currentTime)
             }
             update({ position: target.currentTime })
           },
