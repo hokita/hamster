@@ -34,14 +34,15 @@ export function audioFeatureFromEnv(env: Env): AudioFeature | null {
 
 const MCP_CALLS_PER_HOUR = 60
 
-export function createApp() {
+export function createApp({
+  audio = audioFeatureFromEnv(process.env),
+}: { audio?: AudioFeature | null } = {}) {
   const app = express()
   app.use(cors({ origin: process.env.FRONTEND_URL || '*' }))
   app.use(express.json())
   app.get('/health', (_req, res) => res.json({ ok: true }))
   const summaries = createSummaryGenerator()
   const limiter = createRateLimiter({ limit: MCP_CALLS_PER_HOUR, windowMs: 3_600_000 })
-  const audio = audioFeatureFromEnv(process.env)
   app.use('/api/bookmarks', authMiddleware, createBookmarksRouter({ summaries, audio }))
   app.use('/api/tts', authMiddleware, createTtsUsageRouter({ usage: audio?.usage ?? null }))
   app.all(

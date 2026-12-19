@@ -59,3 +59,39 @@ export async function clearFirestore() {
     throw new Error(`Failed to clear Firestore emulator: ${res.status}`)
   }
 }
+
+export function currentUsageMonth(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date())
+  const part = (type: string) => parts.find((p) => p.type === type)?.value
+  return `${part('year')}-${part('month')}`
+}
+
+export async function seedUsageMonth(okChars: number): Promise<void> {
+  const res = await fetch(
+    `${FIRESTORE_EMULATOR_URL}/v1/projects/${PROJECT_ID}/databases/(default)/documents/ttsUsageMonthly/${currentUsageMonth()}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+      body: JSON.stringify({ fields: { okChars: { integerValue: String(okChars) } } }),
+    }
+  )
+  if (!res.ok) {
+    throw new Error(`Failed to seed the usage month: ${res.status}`)
+  }
+}
+
+export async function countDocuments(collection: string): Promise<number> {
+  const res = await fetch(
+    `${FIRESTORE_EMULATOR_URL}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${collection}`,
+    { headers: { Authorization: 'Bearer owner' } }
+  )
+  if (!res.ok) {
+    throw new Error(`Failed to list ${collection}: ${res.status}`)
+  }
+  const { documents } = (await res.json()) as { documents?: unknown[] }
+  return documents?.length ?? 0
+}
