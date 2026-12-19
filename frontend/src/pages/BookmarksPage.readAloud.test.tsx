@@ -16,6 +16,7 @@ vi.mock('../firebase', () => ({ auth: {} }))
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { api } from '../api'
+import { sourceRevision } from '../player/queue'
 import type { Bookmark, UsageSummary } from '../api'
 import BookmarksPage from './BookmarksPage'
 import { PlayerContext } from '../player/usePlayer'
@@ -111,8 +112,20 @@ describe('BookmarksPage read-aloud', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Play unread (2)' }))
     expect(player.playQueue).toHaveBeenCalledWith(
       [
-        { id: 'a', title: 'Title a', host: 'a.example.com', lang: 'en' },
-        { id: 'c', title: 'Title c', host: 'c.example.com', lang: 'en' },
+        {
+          id: 'a',
+          title: 'Title a',
+          host: 'a.example.com',
+          lang: 'en',
+          rev: sourceRevision('Summary a.'),
+        },
+        {
+          id: 'c',
+          title: 'Title c',
+          host: 'c.example.com',
+          lang: 'en',
+          rev: sourceRevision('Summary c.'),
+        },
       ],
       0
     )

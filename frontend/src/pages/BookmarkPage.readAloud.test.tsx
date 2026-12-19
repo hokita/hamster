@@ -14,6 +14,7 @@ vi.mock('../api', () => ({
 vi.mock('../firebase', () => ({ auth: {} }))
 
 import { api } from '../api'
+import { sourceRevision } from '../player/queue'
 import type { Bookmark, UsageSummary } from '../api'
 import BookmarkPage from './BookmarkPage'
 import { PlayerContext } from '../player/usePlayer'
@@ -90,7 +91,15 @@ describe('BookmarkPage read-aloud', () => {
     renderPage(english)
     fireEvent.click(await screen.findByRole('button', { name: 'Listen' }))
     expect(player.playQueue).toHaveBeenCalledWith(
-      [{ id: 'b1', title: 'From cron to a queue', host: 'blog.example.com', lang: 'en' }],
+      [
+        {
+          id: 'b1',
+          title: 'From cron to a queue',
+          host: 'blog.example.com',
+          lang: 'en',
+          rev: sourceRevision('An English summary of the article.'),
+        },
+      ],
       0
     )
     expect(screen.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true')
@@ -102,7 +111,10 @@ describe('BookmarkPage read-aloud', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'JA' }))
     expect(screen.getByRole('button', { name: 'JA' })).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }))
-    expect(vi.mocked(player.playQueue).mock.calls[0][0][0].lang).toBe('ja')
+    expect(vi.mocked(player.playQueue).mock.calls[0][0][0]).toMatchObject({
+      lang: 'ja',
+      rev: sourceRevision('日本語の要約です。'),
+    })
   })
 
   it('reads a Japanese summary in Japanese only', async () => {
@@ -116,12 +128,38 @@ describe('BookmarkPage read-aloud', () => {
     player = {
       ...player,
       status: 'playing',
-      current: { id: 'b1', title: 'From cron to a queue', host: 'blog.example.com', lang: 'en' },
+      current: {
+        id: 'b1',
+        title: 'From cron to a queue',
+        host: 'blog.example.com',
+        lang: 'en',
+        rev: sourceRevision('An English summary of the article.'),
+      },
     }
     renderPage(english)
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
     expect(player.toggle).toHaveBeenCalled()
     expect(player.playQueue).not.toHaveBeenCalled()
+  })
+
+  it('plays the regenerated summary instead of resuming the old audio', async () => {
+    player = {
+      ...player,
+      status: 'paused',
+      current: {
+        id: 'b1',
+        title: 'From cron to a queue',
+        host: 'blog.example.com',
+        lang: 'en',
+        rev: sourceRevision('The summary before it was regenerated.'),
+      },
+    }
+    renderPage(english)
+    fireEvent.click(await screen.findByRole('button', { name: 'Listen' }))
+    expect(player.toggle).not.toHaveBeenCalled()
+    expect(vi.mocked(player.playQueue).mock.calls[0][0][0].rev).toBe(
+      sourceRevision('An English summary of the article.')
+    )
   })
 
   it('hides the listen controls without a summary or when read-aloud is off', async () => {

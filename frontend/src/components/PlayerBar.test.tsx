@@ -11,7 +11,13 @@ function fakePlayer(overrides: Partial<PlayerApi> = {}): PlayerApi {
   return {
     ...INITIAL_SNAPSHOT,
     status: 'playing',
-    current: { id: 'a', title: 'From cron to a queue', host: 'blog.example.com', lang: 'en' },
+    current: {
+      id: 'a',
+      title: 'From cron to a queue',
+      host: 'blog.example.com',
+      lang: 'en',
+      rev: 'r1',
+    },
     index: 0,
     queueLength: 4,
     position: 94,

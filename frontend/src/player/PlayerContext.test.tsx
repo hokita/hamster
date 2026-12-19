@@ -22,9 +22,9 @@ import type { QueueItem } from './types'
 const usage = { month: '2026-12', percent: 41, state: 'ok' } as UsageSummary
 
 const items: QueueItem[] = [
-  { id: 'a', title: 'Alpha', host: 'a.example', lang: 'en' },
-  { id: 'b', title: 'Beta', host: 'b.example', lang: 'ja' },
-  { id: 'c', title: 'Gamma', host: 'c.example', lang: 'en' },
+  { id: 'a', title: 'Alpha', host: 'a.example', lang: 'en', rev: 'a1' },
+  { id: 'b', title: 'Beta', host: 'b.example', lang: 'ja', rev: 'b1' },
+  { id: 'c', title: 'Gamma', host: 'c.example', lang: 'en', rev: 'c1' },
 ]
 
 function audioResult(id: string, expiresInMs = 3_600_000): AudioResult {
@@ -358,6 +358,33 @@ describe('PlayerProvider', () => {
     await flush()
 
     expect(screen.getByTestId('current')).toHaveTextContent('b')
+  })
+
+  it('reuses the resolved url when the same summary is played again', async () => {
+    renderPlayer()
+    act(() => player.playQueue([items[0]], 0))
+    await flush()
+    act(() => player.playQueue([{ ...items[0] }], 0))
+    await flush()
+
+    expect(api.createAudio).toHaveBeenCalledTimes(1)
+    expect(audioEl().src).toBe('https://signed/a.mp3')
+  })
+
+  it('resolves a fresh url after the summary was regenerated', async () => {
+    renderPlayer()
+    act(() => player.playQueue([items[0]], 0))
+    await flush()
+    vi.mocked(api.createAudio).mockResolvedValueOnce({
+      ...audioResult('a'),
+      url: 'https://signed/a-regenerated.mp3',
+    })
+
+    act(() => player.playQueue([{ ...items[0], rev: 'a2' }], 0))
+    await flush()
+
+    expect(api.createAudio).toHaveBeenCalledTimes(2)
+    expect(audioEl().src).toBe('https://signed/a-regenerated.mp3')
   })
 
   it('pauses the outgoing audio when moving on before the next url is ready', async () => {

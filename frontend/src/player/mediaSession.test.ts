@@ -20,6 +20,7 @@ const item = {
   title: 'From cron to a queue',
   host: 'blog.example.com',
   lang: 'en' as const,
+  rev: 'r1',
 }
 
 function actions() {

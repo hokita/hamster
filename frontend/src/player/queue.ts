@@ -1,6 +1,9 @@
-import type { Bookmark } from '../api'
+import type { Bookmark, SpeechLang } from '../api'
 import { textLanguage } from '../textLanguage'
 import type { QueueItem } from './types'
+
+const FNV_OFFSET = 0x811c9dc5
+const FNV_PRIME = 0x01000193
 
 function hostOf(url: string): string {
   try {
@@ -10,12 +13,31 @@ function hostOf(url: string): string {
   }
 }
 
-export function toQueueItem(bookmark: Bookmark & { summary: string }): QueueItem {
+export function sourceRevision(text: string): string {
+  let hash = FNV_OFFSET
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), FNV_PRIME)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+function spokenText(bookmark: Bookmark & { summary: string }, lang: SpeechLang): string {
+  if (lang === 'ja' && textLanguage(bookmark.summary) !== 'ja' && bookmark.summaryTranslation) {
+    return bookmark.summaryTranslation
+  }
+  return bookmark.summary
+}
+
+export function toQueueItem(
+  bookmark: Bookmark & { summary: string },
+  lang: SpeechLang = textLanguage(bookmark.summary)
+): QueueItem {
   return {
     id: bookmark.id,
     title: bookmark.title,
     host: hostOf(bookmark.url),
-    lang: textLanguage(bookmark.summary),
+    lang,
+    rev: sourceRevision(spokenText(bookmark, lang)),
   }
 }
 
@@ -26,7 +48,7 @@ export function buildUnreadQueue(
   const items = bookmarks
     .filter((b): b is Bookmark & { summary: string } => Boolean(b.summary))
     .filter((b) => !b.isRead || b.id === startId)
-    .map(toQueueItem)
+    .map((b) => toQueueItem(b))
   const start = startId
     ? Math.max(
         0,

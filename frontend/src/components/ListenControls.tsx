@@ -27,7 +27,11 @@ export default function ListenControls({ bookmark }: { bookmark: Bookmark }) {
   if (!enabled || !player || !bookmark.summary) return null
   const summary = bookmark.summary
   const lang = available[chosen] ? chosen : available.en ? 'en' : 'ja'
-  const isCurrent = player.current?.id === bookmark.id && player.current.lang === lang
+  const item = toQueueItem({ ...bookmark, summary }, lang)
+  const isCurrent =
+    player.current?.id === item.id &&
+    player.current.lang === item.lang &&
+    player.current.rev === item.rev
   const isPlaying = isCurrent && player.status === 'playing'
 
   function listen() {
@@ -36,7 +40,7 @@ export default function ListenControls({ bookmark }: { bookmark: Bookmark }) {
       player.toggle()
       return
     }
-    player.playQueue([{ ...toQueueItem({ ...bookmark, summary }), lang }], 0)
+    player.playQueue([item], 0)
   }
 
   return (

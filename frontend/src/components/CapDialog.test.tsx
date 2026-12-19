@@ -20,6 +20,7 @@ const blockedItem = {
     title: 'Five TypeScript narrowing patterns',
     host: 'notes.example.org',
     lang: 'en' as const,
+    rev: 'r1',
   },
   index: 1,
   chars: 3980,

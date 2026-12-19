@@ -5,4 +5,5 @@ export interface QueueItem {
   title: string
   host: string
   lang: SpeechLang
+  rev: string
 }
