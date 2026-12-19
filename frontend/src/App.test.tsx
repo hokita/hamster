@@ -72,3 +72,14 @@ describe('App', () => {
     expect(screen.getByText('login page')).toBeInTheDocument()
   })
 })
+
+describe('App audio player', () => {
+  it('renders one audio element above the routes when signed in', () => {
+    mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
+      callback({ uid: 'u1' })
+      return () => {}
+    })
+    render(<App />)
+    expect(document.querySelectorAll('audio')).toHaveLength(1)
+  })
+})

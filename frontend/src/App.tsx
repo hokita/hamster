@@ -6,6 +6,8 @@ import { auth } from './firebase'
 import LoginPage from './pages/LoginPage'
 import BookmarksPage from './pages/BookmarksPage'
 import BookmarkPage from './pages/BookmarkPage'
+import { PlayerProvider } from './player/PlayerContext'
+import PlayerBar from './components/PlayerBar'
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined)
@@ -18,11 +20,14 @@ export default function App() {
   if (!user) return <LoginPage />
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<BookmarksPage />} />
-        <Route path="/bookmarks/:id" element={<BookmarkPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <PlayerProvider>
+        <Routes>
+          <Route path="/" element={<BookmarksPage />} />
+          <Route path="/bookmarks/:id" element={<BookmarkPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <PlayerBar />
+      </PlayerProvider>
     </BrowserRouter>
   )
 }

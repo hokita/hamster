@@ -1,0 +1,362 @@
+import { useEffect } from 'react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+
+vi.mock('../firebase', () => ({ auth: {} }))
+vi.mock('../api', async () => {
+  const actual = await vi.importActual<typeof import('../api')>('../api')
+  return {
+    ApiError: actual.ApiError,
+    api: { createAudio: vi.fn(), setReadState: vi.fn() },
+  }
+})
+
+import { api, ApiError } from '../api'
+import type { AudioResult, UsageSummary } from '../api'
+import { PlayerProvider } from './PlayerContext'
+import { usePlayer } from './usePlayer'
+import type { PlayerApi } from './usePlayer'
+import type { QueueItem } from './types'
+
+const usage = { month: '2026-12', percent: 41, state: 'ok' } as UsageSummary
+
+const items: QueueItem[] = [
+  { id: 'a', title: 'Alpha', host: 'a.example', lang: 'en' },
+  { id: 'b', title: 'Beta', host: 'b.example', lang: 'ja' },
+  { id: 'c', title: 'Gamma', host: 'c.example', lang: 'en' },
+]
+
+function audioResult(id: string, expiresInMs = 3_600_000): AudioResult {
+  return {
+    url: `https://signed/${id}.mp3`,
+    durationSec: 100,
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+    usage,
+  }
+}
+
+function capError(chars = 3490) {
+  return new ApiError(409, 'free_tier_cap', {
+    code: 'free_tier_cap',
+    chars,
+    estimateJpy: 17,
+    usage: { ...usage, state: 'over', percent: 100 },
+  })
+}
+
+let player: PlayerApi
+function Probe({ onReady }: { onReady: (value: PlayerApi) => void }) {
+  const value = usePlayer()
+  useEffect(() => onReady(value))
+  return (
+    <div>
+      <span data-testid="status">{value.status}</span>
+      <span data-testid="current">{value.current?.id ?? 'none'}</span>
+    </div>
+  )
+}
+
+function audioEl(): HTMLAudioElement {
+  const audio = document.querySelector('audio')
+  if (!audio) throw new Error('no audio element')
+  return audio
+}
+
+const onUsage = vi.fn()
+let play: ReturnType<typeof vi.spyOn>
+
+function renderPlayer() {
+  return render(
+    <PlayerProvider onUsage={onUsage}>
+      <Probe
+        onReady={(value) => {
+          player = value
+        }}
+      />
+    </PlayerProvider>
+  )
+}
+
+async function flush() {
+  await act(async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+  })
+}
+
+function fire(type: string) {
+  act(() => {
+    audioEl().dispatchEvent(new Event(type))
+  })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  localStorage.clear()
+  play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined)
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined)
+  vi.mocked(api.createAudio).mockImplementation(async (id: string) => audioResult(id))
+  vi.mocked(api.setReadState).mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('PlayerProvider', () => {
+  it('keeps one audio element across route changes', async () => {
+    function Nav() {
+      const navigate = useNavigate()
+      return <button onClick={() => navigate('/b')}>go</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/a']}>
+        <PlayerProvider>
+          <Routes>
+            <Route path="/a" element={<Nav />} />
+            <Route path="/b" element={<p>page b</p>} />
+          </Routes>
+        </PlayerProvider>
+      </MemoryRouter>
+    )
+    const before = audioEl()
+    fireEvent.click(screen.getByText('go'))
+    expect(screen.getByText('page b')).toBeInTheDocument()
+    expect(audioEl()).toBe(before)
+    expect(document.querySelectorAll('audio')).toHaveLength(1)
+  })
+
+  it('plays the first item of a queue', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+
+    expect(api.createAudio).toHaveBeenCalledWith('a', 'en')
+    expect(audioEl().src).toBe('https://signed/a.mp3')
+    expect(play).toHaveBeenCalled()
+    expect(onUsage).toHaveBeenCalledWith(usage)
+    fire('playing')
+    expect(screen.getByTestId('status')).toHaveTextContent('playing')
+    expect(player.upNext).toBe(2)
+  })
+
+  it('prefetches the next item on play start', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    expect(api.createAudio).toHaveBeenCalledTimes(1)
+
+    fire('playing')
+    await flush()
+
+    expect(api.createAudio).toHaveBeenCalledTimes(2)
+    expect(api.createAudio).toHaveBeenLastCalledWith('b', 'ja')
+  })
+
+  it('advances synchronously on ended with a prefetched url', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('playing')
+    await flush()
+    play.mockClear()
+
+    let srcInHandler = ''
+    let playsInHandler = 0
+    const audio = audioEl()
+    audio.addEventListener('ended', () => {
+      srcInHandler = audio.src
+      playsInHandler = play.mock.calls.length
+    })
+    fire('ended')
+
+    expect(srcInHandler).toBe('https://signed/b.mp3')
+    expect(playsInHandler).toBe(1)
+    expect(api.createAudio).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('current')).toHaveTextContent('b')
+  })
+
+  it('marks the ended item read through a page listener', async () => {
+    renderPlayer()
+    const listener = vi.fn(() => true)
+    act(() => {
+      player.onItemEnded(listener)
+      player.playQueue(items, 0)
+    })
+    await flush()
+    fire('ended')
+    await flush()
+
+    expect(listener).toHaveBeenCalledWith('a')
+    expect(api.setReadState).not.toHaveBeenCalled()
+  })
+
+  it('marks the ended item read itself when no page handles it', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('ended')
+    await flush()
+
+    expect(api.setReadState).toHaveBeenCalledWith('a', true)
+  })
+
+  it('keeps the playback rate across items', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    act(() => player.setRate(1.5))
+    expect(audioEl().playbackRate).toBe(1.5)
+    fire('playing')
+    await flush()
+    fire('ended')
+
+    expect(audioEl().src).toBe('https://signed/b.mp3')
+    expect(audioEl().playbackRate).toBe(1.5)
+    expect(audioEl().defaultPlaybackRate).toBe(1.5)
+    expect(player.rate).toBe(1.5)
+  })
+
+  it('refreshes an expired url on error and keeps position', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    const audio = audioEl()
+    audio.currentTime = 42
+    vi.mocked(api.createAudio).mockResolvedValueOnce({
+      ...audioResult('a'),
+      url: 'https://signed/a-fresh.mp3',
+    })
+
+    fire('error')
+    await flush()
+
+    expect(audio.src).toBe('https://signed/a-fresh.mp3')
+    fire('loadedmetadata')
+    expect(audio.currentTime).toBe(42)
+    expect(play).toHaveBeenCalled()
+  })
+
+  it('gives up after a second error on the same item', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('error')
+    await flush()
+    fire('error')
+    await flush()
+
+    expect(screen.getByTestId('status')).toHaveTextContent('error')
+    expect(api.createAudio).toHaveBeenCalledTimes(2)
+  })
+
+  it('resumes a saved position', async () => {
+    localStorage.setItem('hamster.tts.pos.a.en', '61')
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('loadedmetadata')
+
+    expect(audioEl().currentTime).toBe(61)
+  })
+
+  it('skips an item without text in its language', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id: string) => {
+      if (id === 'a') throw new ApiError(409, 'no_source')
+      return audioResult(id)
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+
+    expect(screen.getByTestId('current')).toHaveTextContent('b')
+    expect(audioEl().src).toBe('https://signed/b.mp3')
+  })
+
+  it('blocks at the cap and resumes when paid audio is allowed', async () => {
+    vi.mocked(api.createAudio).mockRejectedValueOnce(capError())
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+
+    expect(screen.getByTestId('status')).toHaveTextContent('blocked')
+    expect(player.blocked).toMatchObject({ item: items[0], chars: 3490, estimateJpy: 17 })
+    expect(onUsage).toHaveBeenCalledWith(expect.objectContaining({ state: 'over' }))
+
+    act(() => player.retryBlocked())
+    await flush()
+
+    expect(player.blocked).toBeNull()
+    expect(audioEl().src).toBe('https://signed/a.mp3')
+  })
+
+  it('plays saved audio only after the cap, skipping items that need new audio', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id: string) => {
+      if (id === 'c') return audioResult(id)
+      throw capError()
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    expect(player.blocked?.item.id).toBe('a')
+
+    act(() => player.playSavedOnly())
+    await flush()
+
+    expect(screen.getByTestId('current')).toHaveTextContent('c')
+    expect(player.blocked).toBeNull()
+  })
+
+  it('stops the queue on free_tier_cap from a prefetch without retrying', async () => {
+    vi.mocked(api.createAudio).mockImplementation(async (id: string) => {
+      if (id === 'b') throw capError()
+      return audioResult(id)
+    })
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    fire('playing')
+    await flush()
+    fire('ended')
+    await flush()
+
+    expect(screen.getByTestId('status')).toHaveTextContent('blocked')
+    expect(player.blocked?.item.id).toBe('b')
+    expect(vi.mocked(api.createAudio).mock.calls.filter(([id]) => id === 'b')).toHaveLength(1)
+  })
+
+  it('ends the queue after the last item', async () => {
+    renderPlayer()
+    act(() => player.playQueue([items[0]], 0))
+    await flush()
+    fire('ended')
+    await flush()
+
+    expect(screen.getByTestId('status')).toHaveTextContent('idle')
+    expect(screen.getByTestId('current')).toHaveTextContent('none')
+  })
+
+  it('seeks by an offset within the audio', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    const audio = audioEl()
+    Object.defineProperty(audio, 'duration', { value: 100, configurable: true })
+    audio.currentTime = 10
+    act(() => player.seekBy(-15))
+    expect(audio.currentTime).toBe(0)
+    act(() => player.seekBy(30))
+    expect(audio.currentTime).toBe(30)
+  })
+
+  it('moves to the next item on demand', async () => {
+    renderPlayer()
+    act(() => player.playQueue(items, 0))
+    await flush()
+    act(() => player.next())
+    await flush()
+
+    expect(screen.getByTestId('current')).toHaveTextContent('b')
+  })
+})
