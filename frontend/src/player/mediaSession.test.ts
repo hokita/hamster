@@ -107,12 +107,21 @@ describe('bindMediaSession', () => {
     })
   })
 
-  it('removes the handlers on cleanup', () => {
+  it('removes the handlers and the now-playing info on cleanup', () => {
     const audio = document.createElement('audio')
     const unbind = bindMediaSession(audio, item, actions())
     audio.dispatchEvent(new Event('playing'))
     unbind()
     expect([...handlers.values()].every((h) => h === null)).toBe(true)
+    expect(session.metadata).toBeNull()
+    expect(session.playbackState).toBe('none')
+  })
+
+  it('clears the now-playing info even before playback started', () => {
+    const audio = document.createElement('audio')
+    const unbind = bindMediaSession(audio, item, actions())
+    unbind()
+    expect(session.metadata).toBeNull()
   })
 
   it('does nothing without the Media Session API', () => {

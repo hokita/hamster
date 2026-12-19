@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { StrictMode, useEffect } from 'react'
 import { act, render, screen, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
@@ -582,5 +582,129 @@ describe('PlayerProvider', () => {
 
     expect(pause).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('status')).toHaveTextContent('blocked')
+  })
+
+  describe('lifecycle', () => {
+    function deferredAudio() {
+      let resolveAudio!: (value: AudioResult) => void
+      const promise = new Promise<AudioResult>((res) => {
+        resolveAudio = res
+      })
+      return { promise, resolveAudio }
+    }
+
+    it('tears everything down when the player unmounts, as on sign-out', async () => {
+      const handlers = installMediaSession()
+      const { unmount } = renderPlayer()
+      act(() => player.playQueue(items, 0))
+      await flush()
+      fire('playing')
+      const audio = audioEl()
+      const session = navigator.mediaSession
+      const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+      pause.mockClear()
+      play.mockClear()
+
+      unmount()
+
+      expect(pause).toHaveBeenCalled()
+      expect(audio.getAttribute('src')).toBeNull()
+      expect(handlers.get('play')).toBeNull()
+      expect(session.metadata).toBeNull()
+      handlers.get('play')?.({ action: 'play' })
+      expect(play).not.toHaveBeenCalled()
+    })
+
+    it('ignores a resolve that arrives after the player unmounted', async () => {
+      const pending = deferredAudio()
+      vi.mocked(api.createAudio).mockReturnValue(pending.promise)
+      const { unmount } = renderPlayer()
+      act(() => player.playQueue(items, 0))
+      await flush()
+      const audio = audioEl()
+      unmount()
+      play.mockClear()
+      onUsage.mockClear()
+
+      pending.resolveAudio(audioResult('a'))
+      await flush()
+
+      expect(play).not.toHaveBeenCalled()
+      expect(onUsage).not.toHaveBeenCalled()
+      expect(audio.src).not.toBe('https://signed/a.mp3')
+    })
+
+    it('ignores a prefetch that arrives after the player unmounted', async () => {
+      const { unmount } = renderPlayer()
+      act(() => player.playQueue(items, 0))
+      await flush()
+      const pending = deferredAudio()
+      vi.mocked(api.createAudio).mockReturnValue(pending.promise)
+      fire('playing')
+      unmount()
+      onUsage.mockClear()
+
+      pending.resolveAudio(audioResult('b'))
+      await flush()
+
+      expect(onUsage).not.toHaveBeenCalled()
+    })
+
+    it('writes no resume position after the player unmounted', async () => {
+      const { unmount } = renderPlayer()
+      act(() => player.playQueue(items, 0))
+      await flush()
+      fire('playing')
+      const audio = audioEl()
+      unmount()
+      localStorage.clear()
+
+      audio.dispatchEvent(new Event('timeupdate'))
+      audio.dispatchEvent(new Event('pause'))
+
+      expect(localStorage.length).toBe(0)
+    })
+
+    it('works after a StrictMode double mount', async () => {
+      render(
+        <StrictMode>
+          <PlayerProvider onUsage={onUsage}>
+            <Probe
+              onReady={(value) => {
+                player = value
+              }}
+            />
+          </PlayerProvider>
+        </StrictMode>
+      )
+      act(() => player.playQueue(items, 0))
+      await flush()
+      fire('playing')
+
+      expect(document.querySelectorAll('audio')).toHaveLength(1)
+      expect(audioEl().src).toBe('https://signed/a.mp3')
+      expect(screen.getByTestId('status')).toHaveTextContent('playing')
+    })
+
+    it('unloads the outgoing summary while the next item is loading', async () => {
+      renderPlayer()
+      act(() => player.playQueue(items, 0))
+      await flush()
+      vi.mocked(api.createAudio).mockImplementation(() => new Promise<AudioResult>(() => undefined))
+
+      act(() => player.next())
+      await flush()
+
+      expect(audioEl().getAttribute('src')).toBeNull()
+    })
+
+    it('unloads the audio when the queue ends', async () => {
+      renderPlayer()
+      act(() => player.playQueue([items[0]], 0))
+      await flush()
+      act(() => player.stop())
+
+      expect(audioEl().getAttribute('src')).toBeNull()
+    })
   })
 })

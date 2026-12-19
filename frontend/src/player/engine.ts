@@ -70,6 +70,13 @@ const RESTART_THRESHOLD_SEC = 3
 const SILENT_UNLOCK_CLIP =
   'data:audio/mpeg;base64,//NExAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 
+class DetachedError extends Error {
+  constructor() {
+    super('the player was detached')
+    this.name = 'DetachedError'
+  }
+}
+
 function keyOf(item: QueueItem): string {
   return `${item.id}:${item.lang}:${item.rev}`
 }
@@ -99,6 +106,7 @@ export function createPlayerEngine({
   let index = -1
   let snapshot = INITIAL_SNAPSHOT
   let token = 0
+  let epoch = 0
   let savedOnly = false
   let retriedAfterError = false
   let activeUrl: string | null = null
@@ -119,12 +127,14 @@ export function createPlayerEngine({
   }
 
   async function resolve(item: QueueItem): Promise<Resolved> {
+    const owner = epoch
     try {
       const result = await api.createAudio(
         item.id,
         item.lang,
         savedOnly ? { savedOnly: true } : undefined
       )
+      if (owner !== epoch) throw new DetachedError()
       onUsage(result.usage)
       const entry: Resolved = {
         kind: 'url',
@@ -135,7 +145,7 @@ export function createPlayerEngine({
       return entry
     } catch (error) {
       const details = capDetails(error)
-      if (!details) throw error
+      if (!details || owner !== epoch) throw error
       onUsage(details.usage)
       const entry: Resolved = { kind: 'cap', details }
       resolved.set(keyOf(item), entry)
@@ -151,6 +161,12 @@ export function createPlayerEngine({
   function releaseSession() {
     unbindSession()
     unbindSession = () => undefined
+  }
+
+  function unload(target: HTMLAudioElement) {
+    target.pause()
+    target.removeAttribute('src')
+    target.load()
   }
 
   function playFrom(target: HTMLAudioElement) {
@@ -182,7 +198,7 @@ export function createPlayerEngine({
 
   function finish() {
     token++
-    if (audio && isActive(audio)) audio.pause()
+    if (audio && isActive(audio)) unload(audio)
     index = -1
     queue = []
     activeUrl = null
@@ -207,7 +223,7 @@ export function createPlayerEngine({
     token++
     index = at
     retriedAfterError = false
-    if (audio && isActive(audio)) audio.pause()
+    if (audio && isActive(audio)) unload(audio)
     releaseSession()
     activeUrl = null
     update({
@@ -423,7 +439,15 @@ export function createPlayerEngine({
       for (const [type, handler] of handlers) target.addEventListener(type, handler)
       return () => {
         for (const [type, handler] of handlers) target.removeEventListener(type, handler)
-        if (audio === target) audio = null
+        if (audio !== target) return
+        epoch++
+        unload(target)
+        savedOnly = false
+        pendingSeek = null
+        prefetchedIndex = -1
+        lastSavedAt = 0
+        finish()
+        audio = null
       }
     },
 

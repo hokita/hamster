@@ -96,6 +96,8 @@ export function bindMediaSession(
     audio.removeEventListener('seeked', onPosition)
     audio.removeEventListener('ratechange', onPosition)
     audio.removeEventListener('durationchange', onPosition)
+    session.metadata = null
+    session.playbackState = 'none'
     if (!registered) return
     for (const [action] of handlers) {
       try {
