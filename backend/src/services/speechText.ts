@@ -11,7 +11,11 @@ function speechLine(line: string): string {
   const trimmed = line.trim()
   const heading = /^#{1,6}\s+(.*)$/.exec(trimmed)
   const text = heading ? heading[1] : trimmed.replace(/^[-*+]\s+/, '')
-  const plain = text.replace(/\*\*/g, '').trim()
+  const plain = text
+    .replace(/\*\*/g, '')
+    .replace(/[\u{10000}-\u{10FFFF}]/gu, '')
+    .replace(/ {2,}/g, ' ')
+    .trim()
   return heading && plain ? headingSentence(plain) : plain
 }
 
