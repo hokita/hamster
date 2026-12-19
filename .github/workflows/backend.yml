@@ -81,5 +81,5 @@ jobs:
             --min-instances 0 \
             --max-instances 2 \
             --timeout 600 \
-            --set-env-vars "FIREBASE_PROJECT_ID=hamster-52b093,FRONTEND_URL=https://hamster-52b093.web.app,YOUTUBE_SUMMARIES=on" \
+            --set-env-vars "FIREBASE_PROJECT_ID=hamster-52b093,FRONTEND_URL=https://hamster-52b093.web.app,YOUTUBE_SUMMARIES=on,AUDIO_BUCKET=hamster-52b093-tts-audio" \
             --set-secrets "$SECRETS"
