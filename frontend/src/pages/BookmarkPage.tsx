@@ -27,6 +27,8 @@ import { describeBookmark } from '../bookmarkLabel'
 import DeleteBookmarkButton from '../components/DeleteBookmarkButton'
 import ReadToggleButton from '../components/ReadToggleButton'
 import ArticleChat from '../components/ArticleChat'
+import ListenControls from '../components/ListenControls'
+import { useOptionalPlayer } from '../player/usePlayer'
 
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 45
@@ -183,6 +185,24 @@ export default function BookmarkPage() {
     latestId.current = id
     pendingRead.current = null
   }, [id])
+
+  const player = useOptionalPlayer()
+  const latestBookmark = useRef<Bookmark | null>(null)
+  const latestToggleRead = useRef<(isRead: boolean) => Promise<void>>(async () => {})
+  useEffect(() => {
+    latestBookmark.current = bookmark
+    latestToggleRead.current = handleToggleRead
+  })
+  const onItemEnded = player?.onItemEnded
+  useEffect(() => {
+    if (!onItemEnded) return
+    return onItemEnded((endedId) => {
+      const shown = latestBookmark.current
+      if (!shown || shown.id !== endedId) return false
+      if (!shown.isRead) void latestToggleRead.current(true)
+      return true
+    })
+  }, [onItemEnded])
 
   function adopt(result: Bookmark, issuedFetchId: number): Bookmark {
     const pending = pendingRead.current
@@ -517,6 +537,7 @@ export default function BookmarkPage() {
       </Link>
 
       <h1 className="mt-4 mb-1 text-2xl font-bold text-gray-900">{bookmark.title}</h1>
+      <ListenControls key={`listen-${bookmark.id}`} bookmark={bookmark} />
       <p className="m-0 text-sm text-gray-500">
         <a
           href={bookmark.url}

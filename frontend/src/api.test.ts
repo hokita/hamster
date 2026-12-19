@@ -136,9 +136,9 @@ describe('api.askQuestion', () => {
 
   it('throws when answering fails', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 502, json: emptyBody })
-    await expect(
-      api.askQuestion('1', [{ role: 'user', text: 'Question?' }])
-    ).rejects.toThrow('API error: 502')
+    await expect(api.askQuestion('1', [{ role: 'user', text: 'Question?' }])).rejects.toThrow(
+      'API error: 502'
+    )
   })
 })
 
@@ -212,5 +212,75 @@ describe('api.setReadState', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 404, json: emptyBody })
 
     await expect(api.setReadState('gone', true)).rejects.toThrow('API error: 404')
+  })
+})
+
+const usage = {
+  month: '2026-12',
+  limit: 1_000_000,
+  usedChars: 412_380,
+  okChars: 412_380,
+  uncertainChars: 0,
+  pendingChars: 0,
+  remaining: 587_620,
+  percent: 41,
+  state: 'ok',
+  syntheses: 120,
+  failures: 0,
+  cacheHits: 3,
+  chars: { en: 300_000, ja: 112_380 },
+  resetsAt: '2027-01-01T08:00:00.000Z',
+  hardStop: true,
+  allowPaid: false,
+}
+
+describe('api.createAudio', () => {
+  it('posts the language and returns the signed url with the usage', async () => {
+    const body = { url: 'https://signed', durationSec: 10, expiresAt: 'x', usage }
+    mockFetch.mockResolvedValue({ ok: true, json: async () => body })
+    await expect(api.createAudio('b1', 'ja')).resolves.toEqual(body)
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/bookmarks/b1/audio'),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ lang: 'ja' }) })
+    )
+  })
+
+  it('asks for saved audio only when told to', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
+    await api.createAudio('b1', 'en', { savedOnly: true })
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/bookmarks/b1/audio'),
+      expect.objectContaining({ body: JSON.stringify({ lang: 'en', savedOnly: true }) })
+    )
+  })
+
+  it('keeps the error body so the cap details reach the caller', async () => {
+    const body = { code: 'free_tier_cap', chars: 3490, estimateJpy: 17, usage }
+    mockFetch.mockResolvedValue({ ok: false, status: 409, json: async () => body })
+    const error = await api.createAudio('b1', 'en').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 409, code: 'free_tier_cap', body })
+  })
+})
+
+describe('api.getTtsUsage', () => {
+  it('reads the usage summary', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => usage })
+    await expect(api.getTtsUsage()).resolves.toEqual(usage)
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/tts/usage'),
+      expect.anything()
+    )
+  })
+})
+
+describe('api.updateTtsSettings', () => {
+  it('puts the settings and returns the usage', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => usage })
+    await expect(api.updateTtsSettings({ hardStop: false })).resolves.toEqual(usage)
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/tts/settings'),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ hardStop: false }) })
+    )
   })
 })

@@ -136,6 +136,69 @@ A failed question stays in the chat with a Retry button next to the error.
 Like summaries, asking needs `GEMINI_API_KEY`; without it the box answers every question with
 the failure state.
 
+## Read aloud
+
+Unread summaries can be listened to. **Play unread (n)** beside the filter plays every unread
+bookmark that has a summary, newest first; the ▶ on a row starts the queue there, and **Listen** on
+a bookmark's page reads that one summary in English or Japanese (Japanese uses the stored
+translation of an English summary). The player stays at the bottom of the screen across pages and
+keeps going with the phone locked, with play/pause, ±15/30 s, next and speed on the lock screen. When
+an item ends it is marked read, and the next one starts.
+
+The backend turns the summary into plain text (headings end with "." or "。", bullets, bold and
+tables are dropped), splits it into chunks of at most 1,500 bytes and sends them to Cloud
+Text-to-Speech (Chirp 3 HD, voice Kore) at most 4 at a time, with a 90 s timeout and no automatic
+retries. The MP3 goes to a private Cloud Storage bucket and the app streams it through a signed URL
+that lasts an hour. Audio is made on first play and reused while the summary is unchanged; the next
+item in the queue is made as soon as the current one starts playing. Regenerating a summary or
+deleting a bookmark drops its audio, and the bucket deletes audio after 30 days.
+
+### Free-tier usage meter
+
+Chirp 3 HD is free for the first 1,000,000 characters a month (then $30 per 1M). Every request is
+counted the way Google bills it: every character sent, spaces and line breaks included, a Japanese
+character once. Before a synthesis the backend reserves its characters in Firestore
+(`ttsUsageMonthly/{YYYY-MM}`, one `ttsUsage` entry per synthesis) and refuses it if the month would
+go over the limit; afterwards it settles what was actually sent. Timeouts and server errors still
+count, so the meter errs high. The month is the Pacific Time calendar month, like Cloud Billing.
+
+The chip beside **Sign out** shows this month's share and opens the details. From 80 % it turns amber
+and a banner appears; at 100 % new audio stops (saved audio still plays) until the month resets,
+unless you tap **Allow paid audio until <reset>**. "Stop new audio at the free limit" in the
+details turns the stop off for good. `TTS_FREE_CHARS` lowers the limit, for example when other
+projects on the same billing account also use Chirp 3 HD.
+
+The meter only sees this app. Set up a budget alert once so Google tells you about any other use:
+Cloud console → **Billing → Budgets & alerts → Create budget**, scope it to the service
+**Cloud Text-to-Speech API** (pick it from the list), amount ¥100, thresholds 50 % and 100 % of
+actual spend, email to billing admins. Once a month, **Billing → Reports** grouped by SKU shows the
+official count ("Count of characters for Chirp3-HD voices").
+
+### One-time setup (Google Cloud)
+
+Read-aloud uses Cloud Text-to-Speech (Chirp 3 HD) and a private Cloud Storage bucket. Run these
+once in `hamster-52b093` (done on 2026-12-19). The Cloud Run service runs as the default compute
+service account, which already has `roles/editor` on the project, so it can call the API.
+
+```sh
+PROJECT=hamster-52b093
+SA=307699341719-compute@developer.gserviceaccount.com
+gcloud services enable texttospeech.googleapis.com --project $PROJECT
+gcloud storage buckets create gs://hamster-52b093-tts-audio --project $PROJECT \
+  --location asia-northeast1 --uniform-bucket-level-access --public-access-prevention
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' > lifecycle.json
+gcloud storage buckets update gs://hamster-52b093-tts-audio --lifecycle-file=lifecycle.json
+gcloud storage buckets add-iam-policy-binding gs://hamster-52b093-tts-audio \
+  --member=serviceAccount:$SA --role=roles/storage.objectAdmin
+gcloud iam service-accounts add-iam-policy-binding $SA --project $PROJECT \
+  --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+```
+
+The bucket deletes audio after 30 days; a bookmark whose audio expired simply makes it again on
+the next play. `roles/iam.serviceAccountTokenCreator` on itself lets the service account sign the
+short-lived URLs the player streams from (`signBlob`). The deploy workflow sets
+`AUDIO_BUCKET=hamster-52b093-tts-audio`; without it the backend turns read-aloud off.
+
 ## Muse (MCP)
 
 The backend serves an MCP server (streamable HTTP, stateless) that Muse can use to find, read, save
@@ -263,6 +326,8 @@ npm ci && npm run test:emulator
 | `FRONTEND_URL` | Frontend origin for CORS |
 | `PORT` | Port the backend listens on |
 | `HAMSTER_MCP_TOKEN` | Optional. Token Muse uses for `/mcp` (≥ 43 chars; from Secret Manager in production); unset disables `/mcp` |
+| `AUDIO_BUCKET` | Cloud Storage bucket for read-aloud audio (`hamster-52b093-tts-audio` in production); unset turns read-aloud off |
+| `TTS_FREE_CHARS` | Optional. Monthly character limit for new read-aloud audio (default `1000000`) |
 | `GEMINI_API_KEY` | Gemini API key used to generate bookmark summaries, translate English ones into Japanese, and answer article and general questions (all are disabled when unset) |
 | `FIRESTORE_EMULATOR_HOST` | Host:port of the Firestore emulator (routes the Admin SDK to it instead of production) |
 | `FIREBASE_AUTH_EMULATOR_HOST` | Host:port of the Auth emulator (routes the Admin SDK to it instead of production) |

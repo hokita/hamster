@@ -11,11 +11,13 @@ import {
   saveVideoSummary,
   setReadState,
   setVideoSummaryState,
+  storeAudioMeta,
   storeSummaryTranslation,
   takeSummarySlot,
   updateLabels,
   updateSummary,
 } from './firestore'
+import { sourceHash } from './speechSource'
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
@@ -255,5 +257,67 @@ describe('storeSummaryTranslation', () => {
     await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 'S2' })
 
     expect(await rawBookmark(id)).not.toHaveProperty('summaryTranslation')
+  })
+})
+
+describe('storeAudioMeta', () => {
+  function meta(source: string, lang: 'en' | 'ja' = 'en') {
+    return {
+      path: `audio/x/${lang}-${sourceHash(source)}.mp3`,
+      sourceHash: sourceHash(source),
+      durationSec: 12.5,
+      createdAt: '2026-12-19T00:00:00.000Z',
+    }
+  }
+
+  it('stores the pointer when the source is still current', async () => {
+    const { id } = await createBookmark('https://example.com/a1', 'A1')
+    await updateSummary(id, 'An English summary.')
+
+    expect(await storeAudioMeta(id, 'en', meta('An English summary.'))).toBe(true)
+
+    const stored = (await getBookmark(id))?.audio?.en
+    expect(stored).toEqual(meta('An English summary.'))
+    expect((await rawBookmark(id))?.audio?.en?.createdAt).toBeInstanceOf(Timestamp)
+  })
+
+  it('stores the Japanese pointer against the stored translation', async () => {
+    const { id } = await createBookmark('https://example.com/a2', 'A2')
+    await updateSummary(id, 'An English summary.')
+    await storeSummaryTranslation(id, 'An English summary.', '日本語の要約です。')
+
+    expect(await storeAudioMeta(id, 'ja', meta('日本語の要約です。', 'ja'))).toBe(true)
+    expect(await storeAudioMeta(id, 'en', meta('An English summary.'))).toBe(true)
+
+    expect(Object.keys((await getBookmark(id))?.audio ?? {}).sort()).toEqual(['en', 'ja'])
+  })
+
+  it('returns false when the summary changed', async () => {
+    const { id } = await createBookmark('https://example.com/a3', 'A3')
+    await updateSummary(id, 'A newer summary.')
+
+    expect(await storeAudioMeta(id, 'en', meta('An older summary.'))).toBe(false)
+    expect(await rawBookmark(id)).not.toHaveProperty('audio')
+  })
+
+  it('returns false for a deleted bookmark and does not recreate it', async () => {
+    const { id } = await createBookmark('https://example.com/a4', 'A4')
+    await updateSummary(id, 'S.')
+    await deleteBookmark(id)
+
+    expect(await storeAudioMeta(id, 'en', meta('S.'))).toBe(false)
+    expect(await rawBookmark(id)).toBeUndefined()
+  })
+
+  it('is cleared by updateSummary and saveVideoSummary', async () => {
+    const { id } = await createBookmark('https://example.com/a5', 'A5')
+    await updateSummary(id, 'S.')
+    await storeAudioMeta(id, 'en', meta('S.'))
+    await updateSummary(id, 'S2.')
+    expect(await rawBookmark(id)).not.toHaveProperty('audio')
+
+    await storeAudioMeta(id, 'en', meta('S2.'))
+    await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 'S3.' })
+    expect(await rawBookmark(id)).not.toHaveProperty('audio')
   })
 })

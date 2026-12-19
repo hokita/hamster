@@ -1,5 +1,7 @@
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
 import { VIDEO_MODEL } from './videoSummarizer'
+import { sourceHash, speechSource } from './speechSource'
+import type { SpeechLang } from './tts'
 
 export type VideoSummaryCode =
   | 'video_too_long'
@@ -18,6 +20,15 @@ const VIDEO_SUMMARY_CODES: readonly string[] = [
   'generic',
 ]
 
+export interface AudioMeta {
+  path: string
+  sourceHash: string
+  durationSec: number
+  createdAt: string
+}
+
+const SPEECH_LANGS: readonly SpeechLang[] = ['en', 'ja']
+
 export interface BookmarkDoc {
   id: string
   url: string
@@ -29,6 +40,7 @@ export interface BookmarkDoc {
   labels?: string[]
   isRead: boolean
   videoSummaryState?: { status: 'running' | 'failed'; code?: VideoSummaryCode; updatedAt: string }
+  audio?: Partial<Record<SpeechLang, AudioMeta>>
   createdAt: string
 }
 
@@ -68,6 +80,35 @@ function toVideoSummaryState(value: unknown): BookmarkDoc['videoSummaryState'] {
   }
 }
 
+function toAudioMeta(value: unknown): AudioMeta | null {
+  const meta = value as {
+    path?: unknown
+    sourceHash?: unknown
+    durationSec?: unknown
+    createdAt?: { toDate?: () => Date }
+  } | null
+  if (typeof meta !== 'object' || meta === null) return null
+  if (typeof meta.path !== 'string' || typeof meta.sourceHash !== 'string') return null
+  if (typeof meta.durationSec !== 'number' || !Number.isFinite(meta.durationSec)) return null
+  if (typeof meta.createdAt?.toDate !== 'function') return null
+  return {
+    path: meta.path,
+    sourceHash: meta.sourceHash,
+    durationSec: meta.durationSec,
+    createdAt: meta.createdAt.toDate().toISOString(),
+  }
+}
+
+function toAudio(value: unknown): BookmarkDoc['audio'] {
+  if (typeof value !== 'object' || value === null) return undefined
+  const audio: Partial<Record<SpeechLang, AudioMeta>> = {}
+  for (const lang of SPEECH_LANGS) {
+    const meta = toAudioMeta((value as Record<string, unknown>)[lang])
+    if (meta) audio[lang] = meta
+  }
+  return Object.keys(audio).length > 0 ? audio : undefined
+}
+
 function toBookmark(id: string, data: unknown): BookmarkDoc | null {
   const doc = data as {
     url?: unknown
@@ -79,6 +120,7 @@ function toBookmark(id: string, data: unknown): BookmarkDoc | null {
     labels?: unknown
     isRead?: unknown
     videoSummaryState?: unknown
+    audio?: unknown
     createdAt?: { toDate?: () => Date }
   }
   if (
@@ -89,6 +131,7 @@ function toBookmark(id: string, data: unknown): BookmarkDoc | null {
     return null
   }
   const videoSummaryState = toVideoSummaryState(doc.videoSummaryState)
+  const audio = toAudio(doc.audio)
   return {
     id,
     url: doc.url,
@@ -104,6 +147,7 @@ function toBookmark(id: string, data: unknown): BookmarkDoc | null {
       : {}),
     isRead: doc.isRead === true,
     ...(videoSummaryState ? { videoSummaryState } : {}),
+    ...(audio ? { audio } : {}),
     createdAt: doc.createdAt.toDate().toISOString(),
   }
 }
@@ -129,6 +173,7 @@ export async function updateSummary(
       shortSummary: shortSummary ?? FieldValue.delete(),
       labels: FieldValue.delete(),
       summaryTranslation: FieldValue.delete(),
+      audio: FieldValue.delete(),
     })
 }
 
@@ -144,6 +189,31 @@ export async function storeSummaryTranslation(
     const summary = (snap.data() as { summary?: unknown } | undefined)?.summary
     if (!snap.exists || summary !== source) return false
     tx.update(ref, { summaryTranslation: translation })
+    return true
+  })
+}
+
+export async function storeAudioMeta(
+  id: string,
+  lang: SpeechLang,
+  meta: AudioMeta
+): Promise<boolean> {
+  const db = getFirestore()
+  const ref = db.collection('bookmarks').doc(id)
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    if (!snap.exists) return false
+    const current = toBookmark(snap.id, snap.data())
+    const source = current ? speechSource(current, lang) : null
+    if (source === null || sourceHash(source) !== meta.sourceHash) return false
+    tx.update(ref, {
+      [`audio.${lang}`]: {
+        path: meta.path,
+        sourceHash: meta.sourceHash,
+        durationSec: meta.durationSec,
+        createdAt: Timestamp.fromDate(new Date(meta.createdAt)),
+      },
+    })
     return true
   })
 }
@@ -234,6 +304,7 @@ export async function saveVideoSummary(
     shortSummary: data.shortSummary ?? FieldValue.delete(),
     labels: FieldValue.delete(),
     summaryTranslation: FieldValue.delete(),
+    audio: FieldValue.delete(),
     videoSummaryState: FieldValue.delete(),
     ...(data.title !== undefined ? { title: data.title } : {}),
   })
