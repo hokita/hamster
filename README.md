@@ -136,6 +136,33 @@ A failed question stays in the chat with a Retry button next to the error.
 Like summaries, asking needs `GEMINI_API_KEY`; without it the box answers every question with
 the failure state.
 
+## Read aloud
+
+### One-time setup (Google Cloud)
+
+Read-aloud uses Cloud Text-to-Speech (Chirp 3 HD) and a private Cloud Storage bucket. Run these
+once in `hamster-52b093` (done on 2026-12-19). The Cloud Run service runs as the default compute
+service account, which already has `roles/editor` on the project, so it can call the API.
+
+```sh
+PROJECT=hamster-52b093
+SA=307699341719-compute@developer.gserviceaccount.com
+gcloud services enable texttospeech.googleapis.com --project $PROJECT
+gcloud storage buckets create gs://hamster-52b093-tts-audio --project $PROJECT \
+  --location asia-northeast1 --uniform-bucket-level-access --public-access-prevention
+echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":30}}]}' > lifecycle.json
+gcloud storage buckets update gs://hamster-52b093-tts-audio --lifecycle-file=lifecycle.json
+gcloud storage buckets add-iam-policy-binding gs://hamster-52b093-tts-audio \
+  --member=serviceAccount:$SA --role=roles/storage.objectAdmin
+gcloud iam service-accounts add-iam-policy-binding $SA --project $PROJECT \
+  --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator
+```
+
+The bucket deletes audio after 30 days; a bookmark whose audio expired simply makes it again on
+the next play. `roles/iam.serviceAccountTokenCreator` on itself lets the service account sign the
+short-lived URLs the player streams from (`signBlob`). The deploy workflow sets
+`AUDIO_BUCKET=hamster-52b093-tts-audio`; without it the backend turns read-aloud off.
+
 ## Muse (MCP)
 
 The backend serves an MCP server (streamable HTTP, stateless) that Muse can use to find, read, save
