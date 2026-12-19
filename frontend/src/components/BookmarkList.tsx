@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLink, faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
+import { faLink, faArrowUpRightFromSquare, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Bookmark } from '../api'
 import { formatRelativeTime } from '../relativeTime'
 import { describeBookmark } from '../bookmarkLabel'
@@ -16,6 +16,7 @@ interface BookmarkListProps {
   deletingIds?: ReadonlySet<string>
   onToggleRead?: (id: string, isRead: boolean) => void
   readPendingIds?: ReadonlySet<string>
+  onPlay?: (id: string) => void
   emptyMessage?: string
 }
 
@@ -135,6 +136,7 @@ export default function BookmarkList({
   deletingIds,
   onToggleRead,
   readPendingIds,
+  onPlay,
   emptyMessage,
 }: BookmarkListProps) {
   const items = Array.isArray(bookmarks) ? bookmarks : []
@@ -219,6 +221,17 @@ export default function BookmarkList({
                   )}
                 </span>
               </Link>
+              {onPlay && bookmark.summary && (
+                <button
+                  type="button"
+                  onClick={() => onPlay(bookmark.id)}
+                  aria-label={`Listen to ${describeBookmark(bookmark)}`}
+                  title="Listen"
+                  className="flex-shrink-0 p-2 rounded-md text-gray-300 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
+                >
+                  <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
+                </button>
+              )}
               {onToggleRead && (
                 <ReadToggleButton
                   label={describeBookmark(bookmark)}

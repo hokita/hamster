@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react'
 import { signOut } from 'firebase/auth'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
+  faPlay,
   faRightFromBracket,
   faTriangleExclamation,
   faSpinner,
@@ -11,6 +12,9 @@ import { api } from '../api'
 import type { Bookmark } from '../api'
 import BookmarkForm from '../components/BookmarkForm'
 import BookmarkList from '../components/BookmarkList'
+import { useOptionalPlayer } from '../player/usePlayer'
+import { buildUnreadQueue } from '../player/queue'
+import { useUsage } from '../usage/useUsage'
 
 function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
   return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
@@ -83,6 +87,10 @@ export default function BookmarksPage() {
   const appliedFetchId = useRef(0)
   const deletedIds = useRef<Set<string>>(new Set())
   const pendingReadStates = useRef<Map<string, PendingRead>>(new Map())
+  const player = useOptionalPlayer()
+  const { enabled: audioEnabled } = useUsage()
+  const latestBookmarks = useRef<Bookmark[]>([])
+  const latestToggleRead = useRef<(id: string, isRead: boolean) => Promise<void>>(async () => {})
 
   const refresh = useCallback(async (options?: { background?: boolean }) => {
     const id = options?.background ? null : ++requestId.current
@@ -208,6 +216,30 @@ export default function BookmarksPage() {
 
   const items = Array.isArray(bookmarks) ? bookmarks : []
   const visible = items.filter((bookmark) => matchesFilter(bookmark, filter))
+  const canListen = audioEnabled && player !== null
+  const unreadCount = canListen ? buildUnreadQueue(items).items.length : 0
+
+  useEffect(() => {
+    latestBookmarks.current = items
+    latestToggleRead.current = handleToggleRead
+  })
+
+  const onItemEnded = player?.onItemEnded
+  useEffect(() => {
+    if (!onItemEnded) return
+    return onItemEnded((id) => {
+      const ended = latestBookmarks.current.find((bookmark) => bookmark.id === id)
+      if (!ended) return false
+      if (!ended.isRead) void latestToggleRead.current(id, true)
+      return true
+    })
+  }, [onItemEnded])
+
+  function playFrom(startId?: string) {
+    if (!player) return
+    const { items: queue, start } = buildUnreadQueue(items, startId)
+    if (queue.length > 0) player.playQueue(queue, start)
+  }
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -228,26 +260,34 @@ export default function BookmarksPage() {
         </div>
       )}
       <BookmarkForm onAdd={handleAdd} />
-      <div
-        role="group"
-        aria-label="Filter bookmarks by read state"
-        className="flex gap-1 px-4 pb-1"
-      >
-        {FILTERS.map(({ value, label }) => (
+      <div className="flex items-center gap-2 px-4 pb-1">
+        <div role="group" aria-label="Filter bookmarks by read state" className="flex gap-1">
+          {FILTERS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilter(value)}
+              aria-pressed={filter === value}
+              className={`rounded-full px-3 py-1 text-sm cursor-pointer ${
+                filter === value
+                  ? 'bg-amber-700 text-white'
+                  : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {unreadCount > 0 && (
           <button
-            key={value}
             type="button"
-            onClick={() => setFilter(value)}
-            aria-pressed={filter === value}
-            className={`rounded-full px-3 py-1 text-sm cursor-pointer ${
-              filter === value
-                ? 'bg-amber-700 text-white'
-                : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
-            }`}
+            onClick={() => playFrom()}
+            className="ml-auto inline-flex items-center gap-2 rounded-full bg-gray-900 px-3 py-1 text-sm font-medium text-white hover:bg-gray-700 cursor-pointer"
           >
-            {label}
+            <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
+            Play unread ({unreadCount})
           </button>
-        ))}
+        )}
       </div>
       {isLoading ? (
         <div
@@ -266,6 +306,7 @@ export default function BookmarksPage() {
             deletingIds={deletingIds}
             onToggleRead={handleToggleRead}
             readPendingIds={readPendingIds}
+            onPlay={canListen ? (id) => playFrom(id) : undefined}
             emptyMessage={items.length > 0 ? EMPTY_MESSAGES[filter] : undefined}
           />
         )
