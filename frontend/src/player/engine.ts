@@ -172,6 +172,7 @@ export function createPlayerEngine({
 
   function finish() {
     token++
+    if (audio && isActive(audio)) audio.pause()
     index = -1
     queue = []
     activeUrl = null
@@ -464,7 +465,6 @@ export function createPlayerEngine({
     },
 
     stop() {
-      audio?.pause()
       finish()
     },
 

@@ -403,6 +403,59 @@ describe('PlayerProvider', () => {
     expect(screen.getByTestId('status')).toHaveTextContent('loading')
   })
 
+  it('pauses the audio when Next is pressed on the last item', async () => {
+    renderPlayer()
+    act(() => player.playQueue([items[0]], 0))
+    await flush()
+    fire('playing')
+    const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+    pause.mockClear()
+
+    act(() => player.next())
+    await flush()
+
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('status')).toHaveTextContent('idle')
+    expect(screen.getByTestId('current')).toHaveTextContent('none')
+  })
+
+  it('pauses the audio when the lock-screen next track is pressed on the last item', async () => {
+    const handlers = new Map<string, MediaSessionActionHandler | null>()
+    Object.defineProperty(navigator, 'mediaSession', {
+      configurable: true,
+      value: {
+        metadata: null,
+        playbackState: 'none',
+        setActionHandler: (name: string, handler: MediaSessionActionHandler | null) =>
+          handlers.set(name, handler),
+        setPositionState: () => undefined,
+      },
+    })
+    vi.stubGlobal(
+      'MediaMetadata',
+      class {
+        constructor(readonly init: unknown) {}
+      }
+    )
+    try {
+      renderPlayer()
+      act(() => player.playQueue([items[0]], 0))
+      await flush()
+      fire('playing')
+      const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+      pause.mockClear()
+
+      act(() => handlers.get('nexttrack')?.({ action: 'nexttrack' }))
+      await flush()
+
+      expect(pause).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('current')).toHaveTextContent('none')
+    } finally {
+      vi.unstubAllGlobals()
+      Reflect.deleteProperty(navigator, 'mediaSession')
+    }
+  })
+
   it('pauses the outgoing audio when the next item hits the cap', async () => {
     renderPlayer()
     act(() => player.playQueue(items, 0))
