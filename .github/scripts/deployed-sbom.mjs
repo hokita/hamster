@@ -9,7 +9,7 @@ const MULTI_MANIFEST_TYPES = new Set([
 ]);
 const DIGEST_REF = /@sha256:([0-9a-f]{64})$/;
 const USAGE =
-  "usage: deployed-sbom.mjs image-manifest-digest <digest> | check-local-image <local-id> | cyclonedx-referrer | node-version | cache-key <ref>";
+  "usage: deployed-sbom.mjs image-manifest-digest <digest> | check-local-image <local-id> <manifest-digest> | cyclonedx-referrer | node-version | cache-key <ref>";
 
 export function imageManifestDigest(raw, digest) {
   if (!MULTI_MANIFEST_TYPES.has(raw.mediaType)) return digest;
@@ -20,10 +20,12 @@ export function imageManifestDigest(raw, digest) {
   return entry.digest;
 }
 
-export function assertSameImage(manifest, localImageId) {
-  const expected = manifest.config?.digest;
-  if (localImageId !== expected) {
-    throw new Error(`local image ${localImageId} does not match the pushed manifest config ${expected}`);
+export function assertSameImage(manifest, manifestDigest, localImageId) {
+  const configDigest = manifest.config?.digest;
+  if (localImageId !== configDigest && localImageId !== manifestDigest) {
+    throw new Error(
+      `local image ${localImageId} does not match the pushed manifest ${manifestDigest} or its config ${configDigest}`,
+    );
   }
 }
 
@@ -50,12 +52,12 @@ function stdinJson() {
   return JSON.parse(readFileSync(0, "utf8"));
 }
 
-function result(command, arg) {
+function result(command, arg, extra) {
   switch (command) {
     case "image-manifest-digest":
       return imageManifestDigest(stdinJson(), arg);
     case "check-local-image":
-      assertSameImage(stdinJson(), arg);
+      assertSameImage(stdinJson(), extra, arg);
       return arg;
     case "cyclonedx-referrer":
       return latestCycloneDxReferrer(stdinJson()) ?? "";
@@ -68,9 +70,9 @@ function result(command, arg) {
   }
 }
 
-function main(command, arg) {
+function main(command, arg, extra) {
   try {
-    console.log(result(command, arg));
+    console.log(result(command, arg, extra));
     process.exit(0);
   } catch (error) {
     console.error(error.message);
@@ -79,5 +81,5 @@ function main(command, arg) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv[2], process.argv[3]);
+  main(process.argv[2], process.argv[3], process.argv[4]);
 }
