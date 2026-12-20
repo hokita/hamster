@@ -154,14 +154,42 @@ jobs:
           IMAGE=$(gcloud run revisions describe "$REV" --region asia-northeast1 --format 'value(status.imageDigest)')
           test -n "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "SBOM_CACHE_KEY=$(node .github/scripts/deployed-sbom.mjs cache-key "$IMAGE")" >> "$GITHUB_ENV"
+
+      - name: Install ORAS
+        run: .github/scripts/install-oras.sh
+
+      - name: Fetch deployed image SBOM
+        id: attached
+        run: .github/scripts/deployed-sbom.sh fetch "$IMAGE" "$RUNNER_TEMP/deployed-sbom" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached SBOM
+        id: cached
+        if: steps.attached.outputs.found != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ env.SBOM_CACHE_KEY }}
 
       - name: Pull deployed image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
         run: docker pull "$IMAGE"
 
+      - name: Generate SBOM from the pulled image
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        run: .github/scripts/deployed-sbom.sh generate "$IMAGE" "$RUNNER_TEMP/deployed-sbom"
+
+      - name: Cache generated SBOM
+        if: steps.attached.outputs.found != 'true' && steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/deployed-sbom
+          key: ${{ env.SBOM_CACHE_KEY }}
+
       - name: Scan deployed image with Trivy
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$IMAGE"
+        run: .github/scripts/deployed-sbom.sh scan "$RUNNER_TEMP/deployed-sbom"
 
       - name: Check Node.js runtime for security releases
         run: |
           curl -fsSo index.json https://nodejs.org/dist/index.json
-          node .github/scripts/check-node-runtime.mjs "$(docker run --rm --entrypoint node "$IMAGE" --version)" index.json
+          node .github/scripts/check-node-runtime.mjs "$(docker buildx imagetools inspect "$IMAGE" --format '{{json .Image.Config.Env}}' | node .github/scripts/deployed-sbom.mjs node-version)" index.json

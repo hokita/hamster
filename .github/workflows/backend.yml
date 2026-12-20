@@ -59,10 +59,12 @@ jobs:
         run: gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet
 
       - name: Build and push Docker image
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: backend
           push: true
+          load: true
           tags: asia-northeast1-docker.pkg.dev/hamster-52b093/hamster/backend:latest
 
       - name: Deploy to Cloud Run
@@ -83,3 +85,25 @@ jobs:
             --timeout 600 \
             --set-env-vars "FIREBASE_PROJECT_ID=hamster-52b093,FRONTEND_URL=https://hamster-52b093.web.app,YOUTUBE_SUMMARIES=on,AUDIO_BUCKET=hamster-52b093-tts-audio" \
             --set-secrets "$SECRETS"
+
+      - name: Install ORAS
+        id: oras
+        continue-on-error: true
+        run: .github/scripts/install-oras.sh
+
+      - name: Attach image SBOM
+        id: sbom
+        if: steps.oras.outcome == 'success'
+        continue-on-error: true
+        env:
+          PUSHED_DIGEST: ${{ steps.build.outputs.digest }}
+        run: >-
+          .github/scripts/deployed-sbom.sh attach
+          asia-northeast1-docker.pkg.dev/hamster-52b093/hamster/backend
+          "$PUSHED_DIGEST"
+          asia-northeast1-docker.pkg.dev/hamster-52b093/hamster/backend:latest
+          "$RUNNER_TEMP/sbom"
+
+      - name: Warn when the SBOM was not attached
+        if: steps.sbom.outcome != 'success'
+        run: echo "::warning title=SBOM not attached::The deployed image has no SBOM attachment. The nightly audit will pull the image once and cache its SBOM."
