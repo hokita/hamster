@@ -58,12 +58,24 @@ test("rejects an index without a linux/amd64 manifest", () => {
   assert.throws(() => imageManifestDigest(raw, pushed), new RegExp(`no linux/amd64 manifest in ${pushed}`));
 });
 
-test("accepts a local image whose id is the manifest's config digest", () => {
-  assert.doesNotThrow(() => assertSameImage({ config: { digest: config } }, config));
+test("accepts a classic image store id, which is the manifest's config digest", () => {
+  assert.doesNotThrow(() => assertSameImage({ config: { digest: config } }, amd64, config));
 });
 
-test("rejects a local image that is not the pushed manifest", () => {
-  assert.throws(() => assertSameImage({ config: { digest: config } }, amd64), /does not match/);
+test("accepts a containerd image store id, which is the pushed image-manifest digest", () => {
+  assert.doesNotThrow(() => assertSameImage({ config: { digest: config } }, amd64, amd64));
+});
+
+test("rejects a local image id that is neither the config nor the image-manifest digest", () => {
+  assert.throws(() => assertSameImage({ config: { digest: config } }, amd64, attestation), /does not match/);
+});
+
+test("rejects the index digest as a local image id", () => {
+  assert.throws(() => assertSameImage({ config: { digest: config } }, amd64, pushed), /does not match/);
+});
+
+test("rejects any id when the manifest has no config digest", () => {
+  assert.throws(() => assertSameImage({}, amd64, config), /does not match/);
 });
 
 test("finds no referrer when there are none", () => {
@@ -123,9 +135,19 @@ test("CLI resolves the image manifest digest of an index", () => {
 });
 
 test("CLI fails the local image check on a mismatch", () => {
-  const result = run(["check-local-image", amd64], JSON.stringify({ config: { digest: config } }));
+  const result = run(["check-local-image", attestation, amd64], JSON.stringify({ config: { digest: config } }));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /does not match/);
+});
+
+test("CLI accepts a containerd image store id", () => {
+  const result = run(["check-local-image", amd64, amd64], JSON.stringify({ config: { digest: config } }));
+  assert.equal(result.status, 0);
+});
+
+test("CLI accepts a classic image store id", () => {
+  const result = run(["check-local-image", config, amd64], JSON.stringify({ config: { digest: config } }));
+  assert.equal(result.status, 0);
 });
 
 test("CLI fails when NODE_VERSION is missing", () => {

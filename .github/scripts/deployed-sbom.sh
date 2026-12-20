@@ -33,7 +33,7 @@ attach() {
   workdir=$(absolute_dir "$4")
   digest=$(docker buildx imagetools inspect "$repository@$pushed" --raw | node "$HELPER" image-manifest-digest "$pushed")
   local_id=$(docker image inspect --format '{{.Id}}' "$local_image")
-  docker buildx imagetools inspect "$repository@$digest" --raw | node "$HELPER" check-local-image "$local_id" >/dev/null
+  docker buildx imagetools inspect "$repository@$digest" --raw | node "$HELPER" check-local-image "$local_id" "$digest" >/dev/null
   generate "$local_image" "$workdir"
   (cd "$workdir" && oras attach --artifact-type "$CYCLONEDX" "$repository@$digest" "$SBOM_FILE:$CYCLONEDX")
   echo "attached $SBOM_FILE to $repository@$digest"
