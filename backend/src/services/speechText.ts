@@ -23,8 +23,30 @@ function isTableLine(line: string): boolean {
   return line.trim().startsWith('|')
 }
 
+export const MAX_SPEECH_SENTENCE_CHARS = 80
+
+function shortSentence(sentence: string): string {
+  if ([...sentence].length <= MAX_SPEECH_SENTENCE_CHARS) return sentence
+  const middle = sentence.length / 2
+  const commas = [...sentence.matchAll(/、/g)]
+    .map((match) => match.index)
+    .filter((index) => index < sentence.length - 1)
+  if (commas.length === 0) return sentence
+  const at = commas.reduce((best, index) =>
+    Math.abs(index - middle) < Math.abs(best - middle) ? index : best
+  )
+  return shortSentence(sentence.slice(0, at) + '。') + shortSentence(sentence.slice(at + 1))
+}
+
+function shortSentences(text: string): string {
+  return text
+    .split(/(?<=[。．！？.!?])/)
+    .map(shortSentence)
+    .join('')
+}
+
 export function toSpeechText(markdown: string): string {
-  return markdown
+  const text = markdown
     .split(/\n\s*\n/)
     .map((block) =>
       block
@@ -36,6 +58,7 @@ export function toSpeechText(markdown: string): string {
     )
     .filter((block) => block !== '')
     .join('\n\n')
+  return shortSentences(text)
 }
 
 const SPLITTERS: ((text: string) => string[])[] = [
