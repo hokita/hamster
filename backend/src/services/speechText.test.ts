@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { chunkForTts, toSpeechText } from './speechText'
+import {
+  MAX_SPEECH_SENTENCE_CHARS,
+  chunkForTts,
+  shortSpeechSentences,
+  toSpeechText,
+} from './speechText'
+
+function expectShortSentences(speech: string) {
+  const sentences = speech.split(/(?<=[。．！？.!?])/)
+  expect(sentences.filter((s) => [...s].length > MAX_SPEECH_SENTENCE_CHARS)).toEqual([])
+}
 
 describe('toSpeechText', () => {
   it('drops markdown syntax but keeps words', () => {
@@ -24,6 +34,82 @@ describe('toSpeechText', () => {
     expect(toSpeechText('Lead.\n- **One** — first.\n- **Two** — second.')).toBe(
       'Lead.\nOne — first.\nTwo — second.'
     )
+  })
+
+  it('ends a Japanese sentence that Chirp 3 HD rejects as too long at its middle comma', () => {
+    const body =
+      'AIの超高速な実装力により試行錯誤のコストが大幅に下がり、セルフホスティングを試みて解析速度が落ちた際も、わずか1週間でCへの書き直しを完了させるなど計4回もの全面破棄を経験しました。'
+    expect(toSpeechText(`- **作り直しの超低コスト化** — ${body}`)).toBe(
+      '作り直しの超低コスト化 — AIの超高速な実装力により試行錯誤のコストが大幅に下がり。セルフホスティングを試みて解析速度が落ちた際も、わずか1週間でCへの書き直しを完了させるなど計4回もの全面破棄を経験しました。'
+    )
+  })
+
+  it('keeps splitting a Japanese sentence until every part is short enough', () => {
+    const clause = 'あ'.repeat(30)
+    const sentence = `${clause}、${clause}、${clause}、${clause}、${clause}。`
+    const speech = toSpeechText(sentence)
+    expect(speech.split(/(?<=。)/).every((s) => [...s].length <= MAX_SPEECH_SENTENCE_CHARS)).toBe(
+      true
+    )
+    expect(speech.replace(/。/g, '、')).toBe(sentence.replace(/。/g, '、'))
+  })
+
+  it('keeps Japanese sentences that are short enough as they are', () => {
+    const sentence = `${'あ'.repeat(40)}、${'い'.repeat(MAX_SPEECH_SENTENCE_CHARS - 42)}。`
+    expect(toSpeechText(`${sentence}${sentence}`)).toBe(`${sentence}${sentence}`)
+  })
+
+  it('splits a long Japanese sentence with no punctuation near its middle', () => {
+    const sentence = `${'東京都特許許可局長今日急遽休暇許可拒否'.repeat(8).slice(0, 150)}。`
+    const speech = toSpeechText(sentence)
+    expectShortSentences(speech)
+    expect(speech).toBe(`${sentence.slice(0, 75)}。${sentence.slice(75)}`)
+  })
+
+  it('splits a long Japanese line that only has a comma at its very end', () => {
+    const line = `${'あ'.repeat(MAX_SPEECH_SENTENCE_CHARS + 20)}、`
+    const speech = toSpeechText(line)
+    expectShortSentences(speech)
+    expect(speech.replace(/。/g, '')).toBe(line)
+  })
+
+  it.each([
+    ['a full-width comma', '，', '。'],
+    ['a middle dot', '・', '。'],
+    ['an ideographic space', '\u3000', '。'],
+    ['a space', ' ', '。'],
+    ['a closing bracket', '」', '」。'],
+  ])('ends a long Japanese sentence with no 、 at %s', (_name, mark, replacement) => {
+    const half = 'あ'.repeat(50)
+    expect(toSpeechText(`${half}${mark}${half}。`)).toBe(`${half}${replacement}${half}。`)
+  })
+
+  it('prefers 、 over the other break points', () => {
+    const sentence = `${'あ'.repeat(30)}、${'い'.repeat(20)}・${'う'.repeat(50)}。`
+    expect(toSpeechText(sentence)).toBe(sentence.replace('、', '。'))
+  })
+
+  it('never splits a combining sequence', () => {
+    const sentence = `${'が'.repeat(MAX_SPEECH_SENTENCE_CHARS)}。`
+    const speech = toSpeechText(sentence)
+    expectShortSentences(speech)
+    expect(speech.split('。').every((part) => !part.startsWith('゙'))).toBe(true)
+    expect(speech.replace(/。/g, '')).toBe(sentence.replace(/。/g, ''))
+  })
+
+  it('never splits a surrogate pair', () => {
+    const sentence = `${'あ𠮷'.repeat(MAX_SPEECH_SENTENCE_CHARS)}。`
+    const speech = shortSpeechSentences(sentence)
+    expectShortSentences(speech)
+    expect(speech.replace(/。/g, '')).toBe(sentence.replace(/。/g, ''))
+    expect(speech).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+    )
+  })
+
+  it('leaves long English sentences as they are', () => {
+    const sentence = `${'This English sentence goes on and on, '.repeat(4)}until it ends.`
+    expect(toSpeechText(sentence)).toBe(sentence)
   })
 
   it('trims stray blank lines and spaces', () => {

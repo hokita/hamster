@@ -23,8 +23,88 @@ function isTableLine(line: string): boolean {
   return line.trim().startsWith('|')
 }
 
+export const MAX_SPEECH_SENTENCE_CHARS = 80
+
+interface Cut {
+  headEnd: number
+  tailStart: number
+}
+
+const graphemes = new Intl.Segmenter('ja', { granularity: 'grapheme' })
+
+function codePoints(text: string): number {
+  return [...text].length
+}
+
+function replacing(sentence: string, marks: RegExp): Cut[] {
+  return [...sentence.matchAll(marks)].map((match) => ({
+    headEnd: match.index,
+    tailStart: match.index + match[0].length,
+  }))
+}
+
+function after(sentence: string, marks: RegExp): Cut[] {
+  return [...sentence.matchAll(marks)].map((match) => {
+    const end = match.index + match[0].length
+    return { headEnd: end, tailStart: end }
+  })
+}
+
+function graphemeBoundaries(sentence: string): Cut[] {
+  return [...graphemes.segment(sentence)].map(({ index }) => ({
+    headEnd: index,
+    tailStart: index,
+  }))
+}
+
+const CUT_TIERS: ((sentence: string) => Cut[])[] = [
+  (sentence) => replacing(sentence, /、/g),
+  (sentence) => [
+    ...replacing(sentence, /[，・\u3000 ]/g),
+    ...after(sentence, /[」』）)】〕］\]]/g),
+  ],
+  graphemeBoundaries,
+]
+
+function pieces(sentence: string, cut: Cut): [string, string] {
+  return [sentence.slice(0, cut.headEnd) + '。', sentence.slice(cut.tailStart)]
+}
+
+function shortens(sentence: string, cut: Cut): boolean {
+  const length = codePoints(sentence)
+  return pieces(sentence, cut).every((piece) => piece !== '' && codePoints(piece) < length)
+}
+
+function bestCut(sentence: string): Cut | null {
+  const middle = sentence.length / 2
+  for (const tier of CUT_TIERS) {
+    const cuts = tier(sentence).filter((cut) => shortens(sentence, cut))
+    if (cuts.length > 0) {
+      return cuts.reduce((best, cut) =>
+        Math.abs(cut.headEnd - middle) < Math.abs(best.headEnd - middle) ? cut : best
+      )
+    }
+  }
+  return null
+}
+
+function shortSentence(sentence: string): string {
+  if (codePoints(sentence) <= MAX_SPEECH_SENTENCE_CHARS) return sentence
+  if (textLanguage(sentence) !== 'ja') return sentence
+  const cut = bestCut(sentence)
+  if (cut === null) return sentence
+  return pieces(sentence, cut).map(shortSentence).join('')
+}
+
+export function shortSpeechSentences(text: string): string {
+  return text
+    .split(/(?<=[。．！？.!?])/)
+    .map(shortSentence)
+    .join('')
+}
+
 export function toSpeechText(markdown: string): string {
-  return markdown
+  const text = markdown
     .split(/\n\s*\n/)
     .map((block) =>
       block
@@ -36,6 +116,7 @@ export function toSpeechText(markdown: string): string {
     )
     .filter((block) => block !== '')
     .join('\n\n')
+  return shortSpeechSentences(text)
 }
 
 const SPLITTERS: ((text: string) => string[])[] = [
