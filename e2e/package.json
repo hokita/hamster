@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.48.0",
-    "firebase-tools": "^15.37.0"
+    "firebase-tools": "^16.0.1"
   },
   "volta": {
     "node": "26.15.0"
