@@ -25,6 +25,10 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Unused code (knip)
+        working-directory: frontend
+        run: npm run knip
+
       - name: Type check
         working-directory: frontend
         run: npx tsc --noEmit
@@ -53,6 +57,10 @@ jobs:
       - name: Lint
         working-directory: backend
         run: npm run lint
+
+      - name: Unused code (knip)
+        working-directory: backend
+        run: npm run knip
 
       - name: Type check
         working-directory: backend
