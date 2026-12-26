@@ -60,7 +60,7 @@ export async function clearFirestore() {
   }
 }
 
-export function currentUsageMonth(): string {
+function currentUsageMonth(): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Los_Angeles',
     year: 'numeric',

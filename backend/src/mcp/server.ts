@@ -68,7 +68,7 @@ async function loadBookmark(
   return { bookmark }
 }
 
-export type SummaryOutcome =
+type SummaryOutcome =
   | { status: 'ready'; summary: string; shortSummary?: string; labels?: string[] }
   | { status: 'running'; message: string }
   | { status: 'failed'; message: string }
@@ -117,7 +117,7 @@ function logFailure(id: string, error: unknown) {
   console.error(`summary generation failed for bookmark ${id}:`, error)
 }
 
-export async function runSummary(bookmark: BookmarkDoc, deps: McpDeps): Promise<SummaryOutcome> {
+async function runSummary(bookmark: BookmarkDoc, deps: McpDeps): Promise<SummaryOutcome> {
   let generation = deps.summaries.join(bookmark.id)
   if (!generation) {
     if (deps.summaries.isRunningElsewhere(bookmark)) {
@@ -186,7 +186,7 @@ async function summarizeSaved(bookmark: BookmarkDoc, deps: McpDeps): Promise<Sum
   }
 }
 
-export function createHamsterMcpServer(deps: McpDeps): McpServer {
+function createHamsterMcpServer(deps: McpDeps): McpServer {
   const { limiter } = deps
   const server = new McpServer({ name: 'hamster', version: '1.0.0' })
 

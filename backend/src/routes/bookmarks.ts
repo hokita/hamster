@@ -32,7 +32,7 @@ export interface AudioFeature {
   usage: UsageStore
 }
 
-export const AUDIO_URL_TTL_SEC = 3600
+const AUDIO_URL_TTL_SEC = 3600
 const CHIRP3_HD_USD_PER_MILLION_CHARS = 30
 const JPY_PER_USD = 162
 
