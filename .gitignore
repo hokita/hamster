@@ -15,3 +15,8 @@ e2e/test-results/
 .superpowers/sdd/
 .superpowers/brainstorm/
 *.tsbuildinfo
+coverage/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
