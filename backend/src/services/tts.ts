@@ -10,7 +10,7 @@ export const VOICES: Record<SpeechLang, { languageCode: string; name: string }> 
 }
 
 export const TTS_CHUNK_BYTES = 1500
-export const TTS_CONCURRENCY = 4
+const TTS_CONCURRENCY = 4
 export const TTS_TIMEOUT_MS = 90_000
 
 export interface TtsRequest {
@@ -19,7 +19,7 @@ export interface TtsRequest {
   audioConfig: { audioEncoding: 'MP3' }
 }
 
-export interface TtsCallOptions {
+interface TtsCallOptions {
   timeout: number
   retry: null
 }
@@ -49,7 +49,7 @@ export class SynthesisError extends Error {
   }
 }
 
-export interface SynthesisResult {
+interface SynthesisResult {
   mp3: Buffer
   durationSec: number
   chars: number
@@ -97,7 +97,7 @@ function errorCode(error: unknown): string {
   return 'UNKNOWN'
 }
 
-export function isRejectedCode(code: string): boolean {
+function isRejectedCode(code: string): boolean {
   return REJECTED_CODES.has(code)
 }
 

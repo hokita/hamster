@@ -23,7 +23,7 @@ export interface UsageSummary {
   allowPaid: boolean
 }
 
-export interface UsageRequest {
+interface UsageRequest {
   bookmarkId: string
   lang: SpeechLang
   voice: string

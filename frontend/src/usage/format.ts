@@ -1,4 +1,4 @@
-export const CHARS_PER_SUMMARY = 3490
+const CHARS_PER_SUMMARY = 3490
 const ABBREVIATION = /^[A-Z]{2,5}$/
 const NAME_LOCALES = ['en-US', 'ja-JP', 'en-GB']
 

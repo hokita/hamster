@@ -26,7 +26,7 @@ export type BookmarkListItem = {
   videoId?: string
 }
 
-export function normalize(text: string): string {
+function normalize(text: string): string {
   return text.normalize('NFKC').toLowerCase()
 }
 

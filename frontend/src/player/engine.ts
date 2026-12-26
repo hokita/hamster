@@ -4,7 +4,7 @@ import { bindMediaSession } from './mediaSession'
 import { clearPosition, loadPosition, savePosition } from './resume'
 import type { QueueItem } from './types'
 
-export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error' | 'blocked'
+type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error' | 'blocked'
 export type PlaybackRate = 1 | 1.25 | 1.5 | 1.75 | 2
 
 export const PLAYBACK_RATES: PlaybackRate[] = [1, 1.25, 1.5, 1.75, 2]

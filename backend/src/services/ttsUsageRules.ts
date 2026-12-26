@@ -1,6 +1,6 @@
 export const FREE_CHARS_DEFAULT = 1_000_000
-export const WARN_SHARE = 0.8
-export const USAGE_TIME_ZONE = 'America/Los_Angeles'
+const WARN_SHARE = 0.8
+const USAGE_TIME_ZONE = 'America/Los_Angeles'
 
 export type UsageState = 'ok' | 'warn' | 'over'
 
