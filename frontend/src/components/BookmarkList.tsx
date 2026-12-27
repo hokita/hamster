@@ -212,7 +212,7 @@ export default function BookmarkList({
                       {bookmark.labels.map((label) => (
                         <span
                           key={label}
-                          className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] leading-4 text-gray-600"
+                          className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
                         >
                           {label}
                         </span>

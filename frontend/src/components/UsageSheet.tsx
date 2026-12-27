@@ -77,7 +77,7 @@ export default function UsageSheet({
           </div>
         </div>
         <p className="m-0 mt-2 text-gray-500">
-          <span className="text-3xl font-bold text-gray-900 tabular-nums">
+          <span className="text-2xl font-bold text-gray-900 tabular-nums">
             {formatChars(usage.usedChars)}
           </span>{' '}
           / {formatChars(usage.limit)} chars
@@ -89,7 +89,7 @@ export default function UsageSheet({
           />
           <div aria-hidden="true" className="absolute top-0 left-[80%] h-2 w-0.5 bg-white" />
         </div>
-        <div aria-hidden="true" className="mt-1 flex justify-between text-[11px] text-gray-500">
+        <div aria-hidden="true" className="mt-1 flex justify-between text-xs text-gray-500">
           <span>0</span>
           <span>80 % warning</span>
           <span>{formatChars(usage.limit / 1_000_000)}M free</span>
