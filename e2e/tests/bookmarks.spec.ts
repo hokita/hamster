@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import { clearFirestore } from '../fixtures/firestore'
+import { clearFirestore, seedBookmark } from '../fixtures/firestore'
 
 test.describe('bookmarks', () => {
   test.beforeEach(async ({ page }) => {
@@ -20,6 +20,28 @@ test.describe('bookmarks', () => {
     await expect(
       page.getByRole('link', { name: 'Open example.com in a new tab' })
     ).toHaveAttribute('href', 'https://example.com')
+  })
+
+  test('recovers from a failed list load with Retry', async ({ page }) => {
+    await seedBookmark({ url: 'https://example.com/retry', title: 'Retry Article' })
+    let listFails = true
+    await page.route('**/api/bookmarks', async (route) => {
+      if (listFails && route.request().method() === 'GET') {
+        await route.fulfill({ status: 500, body: '{}' })
+        return
+      }
+      await route.fallback()
+    })
+    await page.reload()
+    await expect(
+      page.getByText("Couldn't load your bookmarks. Check your connection, then retry.")
+    ).toBeVisible()
+
+    listFails = false
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+
+    await expect(page.getByRole('link', { name: 'Retry Article' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
   })
 
   test('deletes a bookmark from the list, for good', async ({ page }) => {

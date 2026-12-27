@@ -19,6 +19,8 @@ import { api } from '../api'
 import type { Bookmark } from '../api'
 import BookmarksPage from './BookmarksPage'
 
+const LOAD_ERROR = "Couldn't load your bookmarks. Check your connection, then retry."
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -75,13 +77,65 @@ describe('BookmarksPage', () => {
   it('shows an error message when loading bookmarks fails', async () => {
     vi.mocked(api.listBookmarks).mockRejectedValue(new Error('network error'))
     renderPage()
-    expect(await screen.findByText('Failed to load bookmarks.')).toBeInTheDocument()
+    expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
+  })
+
+  it('retries a failed load and shows the bookmarks once it succeeds', async () => {
+    vi.mocked(api.listBookmarks)
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockResolvedValueOnce([
+        {
+          id: '1',
+          url: 'https://example.com',
+          title: 'Example Site',
+          isRead: false,
+          createdAt: '2024-01-01T00:00:00.000Z',
+        },
+      ])
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('link', { name: /Example Site/ })).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('shows the loading indicator instead of the error while a retry is in flight', async () => {
+    vi.mocked(api.listBookmarks)
+      .mockRejectedValueOnce(new Error('network error'))
+      .mockReturnValueOnce(new Promise(() => {}))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('status', { name: 'Loading bookmarks' })).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
+  })
+
+  it('keeps Retry available when the retry fails too', async () => {
+    vi.mocked(api.listBookmarks).mockRejectedValue(new Error('network error'))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('offers no Retry for a failed add', async () => {
+    vi.mocked(api.createBookmark).mockRejectedValue(new Error('network error'))
+    renderPage()
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
+    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
+
+    expect(await screen.findByText('Failed to add bookmark.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
   it('does not show the empty-state message when the initial load fails', async () => {
     vi.mocked(api.listBookmarks).mockRejectedValue(new Error('network error'))
     renderPage()
-    expect(await screen.findByText('Failed to load bookmarks.')).toBeInTheDocument()
+    expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
     expect(
       screen.queryByText('No bookmarks yet — paste a URL above to add one.')
     ).not.toBeInTheDocument()
@@ -203,7 +257,7 @@ describe('BookmarksPage', () => {
   it('hides the loading indicator even when the initial fetch fails', async () => {
     vi.mocked(api.listBookmarks).mockRejectedValueOnce(new Error('network error'))
     renderPage()
-    await screen.findByText('Failed to load bookmarks.')
+    await screen.findByText(LOAD_ERROR)
     expect(screen.queryByRole('status', { name: 'Loading bookmarks' })).not.toBeInTheDocument()
   })
 
@@ -364,9 +418,7 @@ describe('BookmarksPage', () => {
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
 
-    expect(
-      await screen.findByRole('link', { name: /New Site \(summarized\)/ })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /New Site \(summarized\)/ })).toBeInTheDocument()
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(3))
   })
 
@@ -514,7 +566,7 @@ describe('BookmarksPage', () => {
     ])
 
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
-    expect(screen.queryByText('Failed to load bookmarks.')).not.toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
     expect(screen.queryByText('Failed to add bookmark.')).not.toBeInTheDocument()
   })
 
@@ -534,7 +586,12 @@ describe('BookmarksPage', () => {
       createdAt: '2024-01-01T00:00:00.000Z',
     })
     vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      { id: 'old', url: 'https://example.com/old', title: 'Old Site', createdAt: '2024-01-01T00:00:00.000Z' },
+      {
+        id: 'old',
+        url: 'https://example.com/old',
+        title: 'Old Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com/old' } })
@@ -559,8 +616,18 @@ describe('BookmarksPage', () => {
       createdAt: '2024-01-01T00:00:00.000Z',
     })
     vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      { id: 'old', url: 'https://example.com/old', title: 'Old Site', createdAt: '2024-01-01T00:00:00.000Z' },
-      { id: 'new', url: 'https://example.com/new', title: 'New Site', createdAt: '2024-01-01T00:00:00.000Z' },
+      {
+        id: 'old',
+        url: 'https://example.com/old',
+        title: 'Old Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'new',
+        url: 'https://example.com/new',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
     ])
     vi.mocked(api.generateSummary).mockReturnValueOnce(new Promise(() => {}))
 
@@ -570,7 +637,12 @@ describe('BookmarksPage', () => {
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
 
     resolveOldBackgroundFetch([
-      { id: 'old', url: 'https://example.com/old', title: 'Old Site', createdAt: '2024-01-01T00:00:00.000Z' },
+      {
+        id: 'old',
+        url: 'https://example.com/old',
+        title: 'Old Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      },
     ])
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.getByRole('link', { name: /New Site/ })).toBeInTheDocument()
