@@ -117,6 +117,27 @@ describe('writing principles', () => {
     })
   }
 
+  for (const name of DETAILED) {
+    it(`says when the ${name} prompt may use a table and rules out diagrams`, async () => {
+      const [prompt] = await PROMPTS[name]()
+      expect(prompt).toContain('Use a table only when rows and columns read better than bullets')
+      expect(prompt).toContain('steps that each carry the same details')
+      expect(prompt).toContain('several figures for the same set of items')
+      expect(prompt).toContain('Do not use a table for a single item')
+      expect(prompt).toContain('never force one')
+      expect(prompt).toContain('Write every table row starting and ending with "|"')
+      expect(prompt).toContain('state its main finding in the text around it')
+      expect(prompt).toContain('Never draw diagrams or ASCII art')
+    })
+  }
+
+  for (const name of SHORT) {
+    it(`keeps tables out of the ${name} prompt`, async () => {
+      const prompts = await PROMPTS[name]()
+      for (const prompt of prompts) expect(prompt).not.toContain('table')
+    })
+  }
+
   it('leaves the translation prompt to translate without rewriting', async () => {
     const [prompt] = await PROMPTS['translation-to-japanese']()
     expect(prompt).not.toContain('No filler')

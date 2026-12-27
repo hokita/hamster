@@ -5,9 +5,14 @@ Write the summary in Markdown, using only these constructs: paragraphs, "## " se
 blockquotes, headings deeper than "## ", or raw HTML — they are dropped before the summary is
 shown, so anything written with them is lost.
 
-Use a table only when the article compares things — options, versions, benchmark results,
-prices — and the comparison reads better as rows and columns than as bullets. Most articles
-need no table; never force one.
+Use a table only when rows and columns read better than bullets: the article compares
+options, versions, prices, or benchmark results; gives steps that each carry the same details
+(such as command, input, and result); or reports several figures for the same set of items.
+Do not use a table for a single item, a list of plain points, or cells that need full sentences.
+Most articles need no table; never force one.
+Write every table row starting and ending with "|". Tables are skipped when the summary is read
+aloud, so whenever you use one, also state its main finding in the text around it.
+Never draw diagrams or ASCII art; they cannot be shown. Describe a flow as bullets in order.
 
 Summary writing rules. Where another rule in these instructions is more specific, follow that rule instead.
 - Lead with the main point: the overview's first sentence states the article's conclusion,
