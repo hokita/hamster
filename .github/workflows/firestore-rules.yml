@@ -41,4 +41,4 @@ jobs:
           export_environment_variables: true
 
       - name: Deploy Firestore Rules and Indexes
-        run: npx firebase-tools@15.37.0 deploy --only firestore --project hamster-52b093 --non-interactive
+        run: npx firebase-tools@16.0.1 deploy --only firestore --project hamster-52b093 --non-interactive
