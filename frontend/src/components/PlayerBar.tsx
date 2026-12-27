@@ -14,6 +14,7 @@ import type { PlayerApi } from '../player/usePlayer'
 import { PLAYBACK_RATES } from '../player/engine'
 import { SEEK_BACK_SEC, SEEK_FORWARD_SEC } from '../player/mediaSession'
 import { formatClock } from '../player/time'
+import Button from './Button'
 
 function nextRate(rate: PlayerApi['rate']): PlayerApi['rate'] {
   const at = PLAYBACK_RATES.indexOf(rate)
@@ -84,13 +85,9 @@ export default function PlayerBar() {
               <span aria-hidden="true">{SEEK_BACK_SEC}</span>
             </button>
             {player.status === 'error' ? (
-              <button
-                type="button"
-                onClick={player.toggle}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
-              >
+              <Button size="md" onClick={player.toggle}>
                 Retry
-              </button>
+              </Button>
             ) : (
               <button
                 type="button"
@@ -134,14 +131,14 @@ export default function PlayerBar() {
             >
               <FontAwesomeIcon icon={faForwardStep} aria-hidden="true" />
             </button>
-            <button
-              type="button"
+            <Button
+              size="sm"
+              className="tabular-nums"
               aria-label={`Speed ${player.rate}×`}
               onClick={() => player.setRate(nextRate(player.rate))}
-              className="rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums text-gray-700 hover:bg-gray-50 cursor-pointer"
             >
               {player.rate}×
-            </button>
+            </Button>
             <button
               type="button"
               aria-label="Close player"

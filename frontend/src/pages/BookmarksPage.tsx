@@ -14,6 +14,8 @@ import UsageChip from '../components/UsageChip'
 import UsageBanner from '../components/UsageBanner'
 import ErrorBanner from '../components/ErrorBanner'
 import { listHeading, type ReadFilter } from '../listHeading'
+import Button from '../components/Button'
+import ChipButton from '../components/ChipButton'
 
 function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
   return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
@@ -275,30 +277,16 @@ export default function BookmarksPage() {
       <div className="flex items-center gap-2 px-4 pb-1">
         <div role="group" aria-label="Filter bookmarks by read state" className="flex gap-1">
           {FILTERS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFilter(value)}
-              aria-pressed={filter === value}
-              className={`rounded-full border px-3 py-1 text-sm cursor-pointer ${
-                filter === value
-                  ? 'border-gray-900 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
-              }`}
-            >
+            <ChipButton key={value} pressed={filter === value} onClick={() => setFilter(value)}>
               {label}
-            </button>
+            </ChipButton>
           ))}
         </div>
         {unreadCount > 0 && (
-          <button
-            type="button"
-            onClick={() => playFrom()}
-            className="ml-auto inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
-          >
+          <Button size="md" className="ml-auto" onClick={() => playFrom()}>
             <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
             Play unread ({unreadCount})
-          </button>
+          </Button>
         )}
       </div>
       {isLoading ? (

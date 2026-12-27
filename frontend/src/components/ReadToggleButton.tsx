@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCircleCheck, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import Button from './Button'
 
 interface ReadToggleButtonProps {
   label: string
@@ -17,6 +18,27 @@ export default function ReadToggleButton({
   variant = 'icon',
 }: ReadToggleButtonProps) {
   const action = isRead ? 'unread' : 'read'
+  const icon = (
+    <FontAwesomeIcon
+      icon={isPending ? faSpinner : faCircleCheck}
+      spin={isPending}
+      className={isRead ? 'text-amber-700' : undefined}
+      aria-hidden="true"
+    />
+  )
+
+  if (variant === 'labeled') {
+    return (
+      <Button
+        onClick={() => onToggle(!isRead)}
+        disabled={isPending}
+        aria-label={`Mark ${label} as ${action}`}
+      >
+        {icon}
+        {`Mark as ${action}`}
+      </Button>
+    )
+  }
 
   return (
     <button
@@ -24,27 +46,14 @@ export default function ReadToggleButton({
       onClick={() => onToggle(!isRead)}
       disabled={isPending}
       aria-label={`Mark ${label} as ${action}`}
-      title={variant === 'icon' ? `Mark as ${action}` : undefined}
-      className={
-        variant === 'labeled'
-          ? `inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
-              isRead
-                ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                : 'border-gray-300 text-gray-600 hover:bg-gray-50 hover:text-gray-800'
-            }`
-          : `flex-shrink-0 p-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
-              isRead
-                ? 'text-amber-700 hover:bg-amber-50'
-                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-            }`
-      }
+      title={`Mark as ${action}`}
+      className={`flex-shrink-0 p-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
+        isRead
+          ? 'text-amber-700 hover:bg-amber-50'
+          : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+      }`}
     >
-      <FontAwesomeIcon
-        icon={isPending ? faSpinner : faCircleCheck}
-        spin={isPending}
-        aria-hidden="true"
-      />
-      {variant === 'labeled' && `Mark as ${action}`}
+      {icon}
     </button>
   )
 }

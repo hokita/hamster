@@ -10,6 +10,7 @@ import {
 import { api } from '../api'
 import type { ChatMessage } from '../api'
 import { textLanguage } from '../textLanguage'
+import Button from './Button'
 
 const MAX_MESSAGES = 40
 const MAX_QUESTION_CHARS = 4000
@@ -57,12 +58,14 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
 
   return (
     <div className="mt-10">
-      <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">
-        Ask a question
-      </h2>
+      <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">Ask a question</h2>
 
       {messages.length > 0 && (
-        <ul role="log" aria-label="Conversation" className="m-0 mb-3 flex list-none flex-col gap-2 p-0">
+        <ul
+          role="log"
+          aria-label="Conversation"
+          className="m-0 mb-3 flex list-none flex-col gap-2 p-0"
+        >
           {messages.map((message, index) => (
             <li
               key={index}
@@ -94,24 +97,20 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
             <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
             Couldn&apos;t answer that question.
           </p>
-          <button
-            onClick={() => void send(messages)}
-            disabled={isAsking}
-            className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
+          <Button size="sm" onClick={() => void send(messages)} disabled={isAsking}>
             <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
             Retry
-          </button>
-          <button
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               setMessages(messages.slice(0, -1))
               setAskFailed(false)
             }}
             disabled={isAsking}
-            className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Discard
-          </button>
+          </Button>
         </div>
       )}
 
@@ -134,10 +133,10 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
           disabled={isFull || askFailed}
           className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700 disabled:bg-gray-50 disabled:cursor-not-allowed"
         />
-        <button
+        <Button
+          variant="primary"
           type="submit"
           disabled={isAsking || isFull || askFailed || !question.trim()}
-          className="inline-flex items-center gap-2 rounded-md bg-amber-700 px-3 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
         >
           <FontAwesomeIcon
             icon={isAsking ? faSpinner : faPaperPlane}
@@ -145,7 +144,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
             aria-hidden="true"
           />
           Ask
-        </button>
+        </Button>
       </form>
     </div>
   )
