@@ -187,7 +187,7 @@ export default function BookmarkList({
                 </span>
                 <span className="flex-1 min-w-0">
                   <span
-                    className={`block truncate ${
+                    className={`line-clamp-2 break-words ${
                       bookmark.isRead ? 'font-normal text-gray-500' : 'font-medium text-gray-900'
                     }`}
                     id={`bookmark-title-${bookmark.id}`}
@@ -245,16 +245,18 @@ export default function BookmarkList({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open ${hostname ?? bookmark.url} in a new tab`}
-                className="flex-shrink-0 p-2 text-gray-500 hover:text-gray-700 rounded-md hover:bg-gray-50"
+                className="hidden sm:block flex-shrink-0 p-2 text-gray-500 hover:text-gray-700 rounded-md hover:bg-gray-50"
               >
                 <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
               </a>
               {onDelete && (
-                <DeleteBookmarkButton
-                  label={describeBookmark(bookmark)}
-                  isDeleting={deletingIds?.has(bookmark.id)}
-                  onDelete={() => onDelete(bookmark.id)}
-                />
+                <div className="hidden sm:flex">
+                  <DeleteBookmarkButton
+                    label={describeBookmark(bookmark)}
+                    isDeleting={deletingIds?.has(bookmark.id)}
+                    onDelete={() => onDelete(bookmark.id)}
+                  />
+                </div>
               )}
             </div>
           </li>
