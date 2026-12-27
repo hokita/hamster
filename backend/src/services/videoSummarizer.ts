@@ -9,6 +9,7 @@ import {
 } from '@google/genai'
 import { withSignal } from './safeFetch'
 import { SUMMARY_FORMAT_RULES, SummarizerUnavailableError } from './summarizer'
+import { detailedWritingRules } from './summaryWriting'
 import { canonicalVideoUrl, MAX_VIDEO_SECONDS } from './youtube'
 
 export const VIDEO_MODEL = 'gemini-3.8-flash'
@@ -89,6 +90,8 @@ const SYSTEM_INSTRUCTION = [
   SUMMARY_FORMAT_RULES,
   '',
   VIDEO_RULES,
+  '',
+  detailedWritingRules('video'),
 ].join('\n')
 
 const RESPONSE_SCHEMA = {

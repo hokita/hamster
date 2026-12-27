@@ -9,6 +9,17 @@ Use a table only when the video compares things — options, versions, benchmark
 prices — and the comparison reads better as rows and columns than as bullets. Most videos
 need no table; never force one.
 
+Summary writing rules. Where another rule in these instructions is more specific, follow that rule instead.
+- Lead with the main point: the overview's first sentence states the video's conclusion,
+  result, or recommendation, not its topic.
+- Prefer concrete facts: names, numbers, dates, versions, amounts, and results, as the
+  video states them.
+- No filler and no hype: never open with "This video discusses…" or 「この動画では…」, no
+  "in today's world" scene-setting, no restating the title, no praise the video does not back up.
+- Keep every condition, caveat, and limitation the video attaches to a claim, next to that claim.
+- Attribute opinions to the speaker, and say plainly when the video is uncertain or gives
+  no evidence.
+
 Rules:
 - Write the summary in the video's spoken language, as long as that language is English or
   Japanese. For a video spoken in any other language, write the summary in English.

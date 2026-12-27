@@ -9,6 +9,17 @@ Use a table only when the article compares things — options, versions, benchma
 prices — and the comparison reads better as rows and columns than as bullets. Most articles
 need no table; never force one.
 
+Summary writing rules. Where another rule in these instructions is more specific, follow that rule instead.
+- Lead with the main point: the overview's first sentence states the article's conclusion,
+  result, or recommendation, not its topic.
+- Prefer concrete facts: names, numbers, dates, versions, amounts, and results, as the
+  article states them.
+- No filler and no hype: never open with "This article discusses…" or 「本記事では…」, no
+  "in today's world" scene-setting, no restating the title, no praise the article does not back up.
+- Keep every condition, caveat, and limitation the article attaches to a claim, next to that claim.
+- Attribute opinions to the author, and say plainly when the article is uncertain or gives
+  no evidence.
+
 Rules:
 - Write the summary in the language the article itself is written in, as long as that language
   is English or Japanese. For an article in any other language, write the summary in English.

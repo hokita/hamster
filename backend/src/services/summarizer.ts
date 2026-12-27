@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { withSignal } from './safeFetch'
+import { detailedWritingRules } from './summaryWriting'
 
 const MODEL = 'gemini-3.8-flash'
 const TIMEOUT_MS = 45_000
@@ -19,7 +20,7 @@ export function isSummarizerConfigured(): boolean {
 
 export type ContentSource = 'page' | 'video'
 
-function subjectOf(source: ContentSource): string {
+function subjectOf(source: ContentSource): 'article' | 'video' {
   return source === 'video' ? 'video' : 'article'
 }
 
@@ -88,6 +89,8 @@ function buildSystemInstruction(source: ContentSource): string {
     video ? VIDEO_FRAMING : PAGE_FRAMING,
     '',
     markdownRules(subject),
+    '',
+    detailedWritingRules(subject),
     '',
     'Rules:',
     video ? VIDEO_LANGUAGE_RULES : PAGE_LANGUAGE_RULES,

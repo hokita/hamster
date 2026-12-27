@@ -42,7 +42,6 @@ import { translate } from './translator'
 const JAPANESE_TEXT = /[\u3040-\u30ff]/u
 
 beforeEach(() => {
-  requests.length = 0
   shortReplies.length = 0
   vi.stubEnv('GEMINI_API_KEY', 'test-key')
   classifyAs.mockImplementation((text) => (JAPANESE_TEXT.test(text) ? 'JAPANESE' : 'ENGLISH'))
@@ -50,6 +49,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 async function capture(call: () => Promise<unknown>): Promise<string[]> {
+  requests.length = 0
   await expect(call()).rejects.toThrow(CAPTURED)
   return requests.map((request) => request.systemInstruction)
 }
@@ -76,4 +76,50 @@ describe('system prompts sent to Gemini', () => {
       )
     })
   }
+})
+
+const DETAILED = ['article-summary', 'transcript-summary', 'youtube-summary'] as const
+const SHORT = ['short-summary-english', 'short-summary-japanese', 'short-summary-retry'] as const
+const SPECIFIC_RULE_WINS = 'more specific, follow that rule instead'
+
+describe('writing principles', () => {
+  for (const name of DETAILED) {
+    it(`puts them in the ${name} prompt`, async () => {
+      const [prompt] = await PROMPTS[name]()
+      expect(prompt).toContain('Lead with the main point')
+      expect(prompt).toContain('names, numbers, dates, versions, amounts, and results')
+      expect(prompt).toContain('No filler and no hype')
+      expect(prompt).toContain('no restating the title')
+      expect(prompt).toContain('condition, caveat, and limitation')
+      expect(prompt).toContain('say plainly when')
+      expect(prompt).toContain('Do not speculate.')
+      expect(prompt).toContain(SPECIFIC_RULE_WINS)
+    })
+  }
+
+  it('names the subject of each detailed prompt', async () => {
+    const [article] = await PROMPTS['article-summary']()
+    const [video] = await PROMPTS['youtube-summary']()
+    expect(article).toContain('Attribute opinions to the author')
+    expect(video).toContain('Attribute opinions to the speaker')
+  })
+
+  for (const name of SHORT) {
+    it(`puts them in every ${name} request`, async () => {
+      const prompts = await PROMPTS[name]()
+      for (const prompt of prompts) {
+        expect(prompt).toContain('State the conclusion or result first')
+        expect(prompt).toContain('a name, number, date, version, or result')
+        expect(prompt).toContain('No filler or hype')
+        expect(prompt).toContain('Return exactly one concise, complete sentence.')
+        expect(prompt).toContain(SPECIFIC_RULE_WINS)
+      }
+    })
+  }
+
+  it('leaves the translation prompt to translate without rewriting', async () => {
+    const [prompt] = await PROMPTS['translation-to-japanese']()
+    expect(prompt).not.toContain('No filler')
+    expect(prompt).toContain('Do not summarize, shorten, or expand the document.')
+  })
 })
