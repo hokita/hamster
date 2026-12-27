@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-dvh bg-gray-50 gap-6">
-      <div className="flex flex-col items-center gap-4 bg-white border border-gray-200 rounded-lg shadow-sm px-10 py-8">
+      <div className="flex flex-col items-center gap-4 bg-white border border-gray-200 rounded-xl shadow-sm px-10 py-8">
         <h1 className="text-2xl font-bold m-0">hamster</h1>
         <p className="text-sm text-gray-500 m-0">Your bookmarks, all in one place</p>
         <button

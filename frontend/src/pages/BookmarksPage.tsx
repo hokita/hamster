@@ -255,7 +255,7 @@ export default function BookmarksPage() {
           <UsageChip />
           <button
             onClick={() => signOut(auth)}
-            className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-md text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
           >
             <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
             Sign out
@@ -293,7 +293,7 @@ export default function BookmarksPage() {
           <button
             type="button"
             onClick={() => playFrom()}
-            className="ml-auto inline-flex items-center gap-2 rounded-full border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+            className="ml-auto inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
           >
             <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
             Play unread ({unreadCount})
