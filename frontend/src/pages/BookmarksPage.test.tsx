@@ -1050,6 +1050,33 @@ describe('BookmarksPage read filter', () => {
     vi.mocked(api.setReadState).mockResolvedValue(undefined)
   })
 
+  it('heads the list with how many bookmarks the filter shows', async () => {
+    renderPage()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '2 bookmarks' })
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    expect(screen.getByRole('heading', { level: 1, name: '1 to read' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    expect(screen.getByRole('heading', { level: 1, name: '1 read' })).toBeInTheDocument()
+  })
+
+  it('says one bookmark, not one bookmarks', async () => {
+    vi.mocked(api.listBookmarks).mockResolvedValue([unreadBookmark])
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: '1 bookmark' })).toBeInTheDocument()
+  })
+
+  it('heads the list with Bookmarks while it loads or after it fails to load', async () => {
+    vi.mocked(api.listBookmarks).mockRejectedValue(new Error('network error'))
+    renderPage()
+    expect(screen.getByRole('heading', { level: 1, name: 'Bookmarks' })).toBeInTheDocument()
+    expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Bookmarks' })).toBeInTheDocument()
+  })
+
   it('shows every bookmark under the All filter, which is where the page starts', async () => {
     renderPage()
 

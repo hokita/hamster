@@ -60,7 +60,6 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
       <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">
         Ask a question
       </h2>
-      <p className="m-0 mb-3 text-sm text-gray-500">Ask about this article or any other topic.</p>
 
       {messages.length > 0 && (
         <ul role="log" aria-label="Conversation" className="m-0 mb-3 flex list-none flex-col gap-2 p-0">
