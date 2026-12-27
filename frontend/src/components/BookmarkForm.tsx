@@ -32,12 +32,12 @@ export default function BookmarkForm({ onAdd }: BookmarkFormProps) {
         placeholder="Paste a URL…"
         aria-label="URL"
         disabled={submitting}
-        className="flex-1 border border-gray-300 rounded-md px-3 py-2 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700"
+        className="min-w-0 flex-1 border border-gray-300 rounded-md px-3 py-2 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700"
       />
       <button
         type="submit"
         disabled={submitting}
-        className="flex items-center gap-2 px-4 py-2 rounded-md bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50"
+        className="flex shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2 rounded-md bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50"
       >
         <FontAwesomeIcon
           icon={submitting ? faSpinner : faPlus}
