@@ -9,7 +9,7 @@ export default function SummaryPreview({ shortSummary, isSummarizing }: SummaryP
   const text = shortSummary?.trim()
   if (!text) {
     return (
-      <span className="mt-1 block text-sm text-gray-400">
+      <span className="mt-1 block text-sm text-gray-500">
         {isSummarizing
           ? 'Your summary will appear here.'
           : 'Open article to generate a short summary.'}

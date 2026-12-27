@@ -436,7 +436,7 @@ export default function BookmarkPage() {
       <div
         role="status"
         aria-label="Loading bookmark"
-        className="flex justify-center py-10 text-gray-400"
+        className="flex justify-center py-10 text-gray-500"
       >
         <FontAwesomeIcon icon={faSpinner} spin size="lg" aria-hidden="true" />
       </div>
@@ -564,7 +564,7 @@ export default function BookmarkPage() {
         </div>
       )}
 
-      <h2 className="mt-8 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
+      <h2 className="mt-8 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Summary
       </h2>
 

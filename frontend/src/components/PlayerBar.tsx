@@ -146,7 +146,7 @@ export default function PlayerBar() {
               type="button"
               aria-label="Close player"
               onClick={player.stop}
-              className={`${ICON_BUTTON} hidden sm:flex text-gray-400`}
+              className={`${ICON_BUTTON} hidden sm:flex text-gray-500`}
             >
               <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
             </button>

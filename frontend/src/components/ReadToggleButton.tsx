@@ -35,7 +35,7 @@ export default function ReadToggleButton({
           : `flex-shrink-0 p-2 rounded-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${
               isRead
                 ? 'text-amber-700 hover:bg-amber-50'
-                : 'text-gray-300 hover:text-gray-600 hover:bg-gray-50'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
             }`
       }
     >

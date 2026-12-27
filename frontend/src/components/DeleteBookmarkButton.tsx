@@ -22,7 +22,7 @@ export default function DeleteBookmarkButton({
       <span
         role="status"
         aria-label={`Deleting ${label}`}
-        className="flex-shrink-0 p-2 text-gray-400"
+        className="flex-shrink-0 p-2 text-gray-500"
       >
         <FontAwesomeIcon icon={faSpinner} spin aria-hidden="true" />
       </span>
@@ -38,7 +38,7 @@ export default function DeleteBookmarkButton({
         className={
           variant === 'labeled'
             ? 'inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-red-50 hover:border-red-200 hover:text-red-700 cursor-pointer'
-            : 'flex-shrink-0 p-2 text-gray-300 hover:text-red-600 rounded-md hover:bg-red-50 cursor-pointer'
+            : 'flex-shrink-0 p-2 text-gray-500 hover:text-red-600 rounded-md hover:bg-red-50 cursor-pointer'
         }
       >
         <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />

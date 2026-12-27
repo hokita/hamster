@@ -304,7 +304,7 @@ export default function BookmarksPage() {
         <div
           role="status"
           aria-label="Loading bookmarks"
-          className="flex justify-center py-10 text-gray-400"
+          className="flex justify-center py-10 text-gray-500"
         >
           <FontAwesomeIcon icon={faSpinner} spin size="lg" aria-hidden="true" />
         </div>
