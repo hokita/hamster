@@ -26,7 +26,7 @@ describe('ArticleChat', () => {
       screen.getByRole('textbox', { name: 'Ask a question' })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument()
-    expect(screen.getByText('Ask about this article or any other topic.')).toBeInTheDocument()
+    expect(screen.queryByText('Ask about this article or any other topic.')).not.toBeInTheDocument()
   })
 
   it.each([

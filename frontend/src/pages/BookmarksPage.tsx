@@ -13,12 +13,11 @@ import { useUsage } from '../usage/useUsage'
 import UsageChip from '../components/UsageChip'
 import UsageBanner from '../components/UsageBanner'
 import ErrorBanner from '../components/ErrorBanner'
+import { listHeading, type ReadFilter } from '../listHeading'
 
 function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
   return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
 }
-
-type ReadFilter = 'all' | 'unread' | 'read'
 
 const FILTERS: { value: ReadFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -250,7 +249,9 @@ export default function BookmarksPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center justify-between px-4 pt-6 pb-4 border-b border-gray-200">
-        <h1 className="text-2xl font-bold">hamster</h1>
+        <h1 className="text-2xl font-bold">
+          {listHeading(hasLoadedOnce && !isLoading ? visible.length : null, filter)}
+        </h1>
         <div className="flex items-center gap-3">
           <UsageChip />
           <button
