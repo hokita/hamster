@@ -48,7 +48,7 @@ export default function ListenControls({ bookmark }: { bookmark: Bookmark }) {
       <button
         type="button"
         onClick={listen}
-        className="inline-flex items-center gap-2 rounded-full border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+        className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-4 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
       >
         <FontAwesomeIcon icon={isPlaying ? faPause : faPlay} size="xs" aria-hidden="true" />
         {isPlaying ? 'Pause' : 'Listen'}

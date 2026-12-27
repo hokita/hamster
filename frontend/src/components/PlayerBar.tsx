@@ -30,7 +30,7 @@ function statusLine(player: PlayerApi): string {
 }
 
 const ICON_BUTTON =
-  'flex h-10 min-w-9 items-center justify-center gap-1 rounded-full text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
+  'flex h-10 min-w-9 items-center justify-center gap-1 rounded-md text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
 
 export default function PlayerBar() {
   const player = useOptionalPlayer()
@@ -87,7 +87,7 @@ export default function PlayerBar() {
               <button
                 type="button"
                 onClick={player.toggle}
-                className="rounded-full border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
+                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer"
               >
                 Retry
               </button>
@@ -138,7 +138,7 @@ export default function PlayerBar() {
               type="button"
               aria-label={`Speed ${player.rate}×`}
               onClick={() => player.setRate(nextRate(player.rate))}
-              className="rounded-full border border-gray-300 px-2 py-1 text-xs tabular-nums text-gray-700 hover:bg-gray-50 cursor-pointer"
+              className="rounded-md border border-gray-300 px-2 py-1 text-xs tabular-nums text-gray-700 hover:bg-gray-50 cursor-pointer"
             >
               {player.rate}×
             </button>

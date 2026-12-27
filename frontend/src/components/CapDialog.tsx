@@ -33,7 +33,7 @@ function CapDialogBody({
         aria-modal="true"
         aria-labelledby="cap-dialog-title"
         onKeyDown={onKeyDown}
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+        className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
       >
         <h2 id="cap-dialog-title" className="m-0 text-lg font-medium text-gray-900">
           Free read-aloud limit reached

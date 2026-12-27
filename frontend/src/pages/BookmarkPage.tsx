@@ -101,10 +101,12 @@ const SUMMARY_COMPONENTS: Components = {
   strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
   em: ({ children }) => <em className="italic">{children}</em>,
   code: ({ children }) => (
-    <code className="rounded bg-gray-100 px-1 py-0.5 text-[0.9em] text-gray-800">{children}</code>
+    <code className="rounded-md bg-gray-100 px-1 py-0.5 text-[0.9em] text-gray-800">
+      {children}
+    </code>
   ),
   pre: ({ children }) => (
-    <pre className="m-0 overflow-x-auto rounded bg-gray-100 p-3 text-sm text-gray-800">
+    <pre className="m-0 overflow-x-auto rounded-md bg-gray-100 p-3 text-sm text-gray-800">
       {children}
     </pre>
   ),
