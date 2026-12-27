@@ -70,7 +70,7 @@ export default function UsageSheet({
               type="button"
               onClick={onClose}
               aria-label="Close usage"
-              className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
+              className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
             >
               <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
             </button>
@@ -89,7 +89,7 @@ export default function UsageSheet({
           />
           <div aria-hidden="true" className="absolute top-0 left-[80%] h-2 w-0.5 bg-white" />
         </div>
-        <div aria-hidden="true" className="mt-1 flex justify-between text-[11px] text-gray-400">
+        <div aria-hidden="true" className="mt-1 flex justify-between text-[11px] text-gray-500">
           <span>0</span>
           <span>80 % warning</span>
           <span>{formatChars(usage.limit / 1_000_000)}M free</span>

@@ -50,7 +50,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
 
   return (
     <div className="mt-10">
-      <h2 className="mt-0 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-400">
+      <h2 className="mt-0 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
         Ask a question
       </h2>
       <p className="m-0 mb-3 text-sm text-gray-500">Ask about this article or any other topic.</p>
@@ -74,7 +74,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
             <li
               role="status"
               aria-label="Waiting for the answer"
-              className="mr-8 self-start rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-400"
+              className="mr-8 self-start rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-500"
             >
               <FontAwesomeIcon icon={faSpinner} spin aria-hidden="true" />
             </li>
@@ -124,7 +124,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
           rows={2}
           maxLength={MAX_QUESTION_CHARS}
           disabled={isFull || askFailed}
-          className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:border-amber-700 focus:outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
+          className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:border-amber-700 focus:outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
         />
         <button
           type="submit"

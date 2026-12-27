@@ -168,7 +168,7 @@ export default function BookmarkList({
                 aria-labelledby={`bookmark-title-${bookmark.id} bookmark-meta-${bookmark.id}`}
                 className="flex flex-1 min-w-0 items-center gap-3 py-2.5 px-1 rounded-md hover:bg-gray-50"
               >
-                <span className="flex items-center justify-center w-7 h-7 rounded-md bg-gray-100 text-gray-400 flex-shrink-0 overflow-hidden">
+                <span className="flex items-center justify-center w-7 h-7 rounded-md bg-gray-100 text-gray-500 flex-shrink-0 overflow-hidden">
                   {iconSrc ? (
                     <img
                       src={iconSrc}
@@ -212,7 +212,7 @@ export default function BookmarkList({
                       {bookmark.labels.map((label) => (
                         <span
                           key={label}
-                          className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] leading-4 text-gray-500"
+                          className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] leading-4 text-gray-600"
                         >
                           {label}
                         </span>
@@ -227,7 +227,7 @@ export default function BookmarkList({
                   onClick={() => onPlay(bookmark.id)}
                   aria-label={`Listen to ${describeBookmark(bookmark)}`}
                   title="Listen"
-                  className="flex-shrink-0 p-2 rounded-md text-gray-300 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
+                  className="flex-shrink-0 p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
                 >
                   <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
                 </button>
@@ -245,7 +245,7 @@ export default function BookmarkList({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open ${hostname ?? bookmark.url} in a new tab`}
-                className="flex-shrink-0 p-2 text-gray-300 hover:text-gray-600 rounded-md hover:bg-gray-50"
+                className="flex-shrink-0 p-2 text-gray-500 hover:text-gray-700 rounded-md hover:bg-gray-50"
               >
                 <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
               </a>
