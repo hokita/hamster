@@ -22,6 +22,24 @@ test.describe('ask about an article', () => {
     await expect(page.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })
 
+  test('sends the question with Ctrl+Enter', async ({ page }) => {
+    const id = await seedBookmark({
+      url: 'https://example.com',
+      title: 'Example Domain',
+      summary: 'A stored summary.',
+    })
+
+    await page.goto(`/bookmarks/${id}`)
+    const box = page.getByLabel('Ask a question')
+    await box.fill('What is this page about?')
+    await box.press('Control+Enter')
+
+    await expect(page.getByRole('log', { name: 'Conversation' })).toContainText(
+      'What is this page about?'
+    )
+    await expect(box).toHaveValue('')
+  })
+
   test('keeps the question and offers a retry when answering fails', async ({ page }) => {
     const id = await seedBookmark({
       url: 'https://example.com',
