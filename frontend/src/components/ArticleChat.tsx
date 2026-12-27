@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faPaperPlane,
@@ -46,6 +46,13 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
     setMessages(conversation)
     setQuestion('')
     void send(conversation)
+  }
+
+  function submitOnModifierEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+    const isSendShortcut = event.key === 'Enter' && (event.ctrlKey || event.metaKey)
+    if (!isSendShortcut || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.currentTarget.form?.requestSubmit()
   }
 
   return (
@@ -120,11 +127,13 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
           aria-label="Ask a question"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={submitOnModifierEnter}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           placeholder="e.g. What is the main argument? Or ask about any topic."
           rows={2}
           maxLength={MAX_QUESTION_CHARS}
           disabled={isFull || askFailed}
-          className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:border-amber-700 focus:outline-none disabled:bg-gray-50 disabled:cursor-not-allowed"
+          className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700 disabled:bg-gray-50 disabled:cursor-not-allowed"
         />
         <button
           type="submit"

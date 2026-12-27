@@ -29,6 +29,49 @@ describe('ArticleChat', () => {
     expect(screen.getByText('Ask about this article or any other topic.')).toBeInTheDocument()
   })
 
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+  ])('sends the question on %s+Enter', async (_name, modifier) => {
+    vi.mocked(api.askQuestion).mockResolvedValue({ answer: 'An answer.' })
+    render(<ArticleChat bookmarkId="1" />)
+    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    fireEvent.change(box, { target: { value: 'Why?' } })
+
+    fireEvent.keyDown(box, { key: 'Enter', ...modifier })
+
+    expect(api.askQuestion).toHaveBeenCalledWith('1', [{ role: 'user', text: 'Why?' }])
+    expect(await screen.findByText('An answer.')).toBeInTheDocument()
+  })
+
+  it('keeps plain Enter as a new line instead of sending', () => {
+    render(<ArticleChat bookmarkId="1" />)
+    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    fireEvent.change(box, { target: { value: 'Why?' } })
+
+    fireEvent.keyDown(box, { key: 'Enter' })
+
+    expect(api.askQuestion).not.toHaveBeenCalled()
+  })
+
+  it('does not send on Ctrl+Enter while an IME is composing', () => {
+    render(<ArticleChat bookmarkId="1" />)
+    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    fireEvent.change(box, { target: { value: 'なぜ' } })
+
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true })
+
+    expect(api.askQuestion).not.toHaveBeenCalled()
+  })
+
+  it('announces the send shortcut to assistive technology', () => {
+    render(<ArticleChat bookmarkId="1" />)
+    expect(screen.getByRole('textbox', { name: 'Ask a question' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Control+Enter Meta+Enter'
+    )
+  })
+
   it('disables Ask while the question box is empty', () => {
     render(<ArticleChat bookmarkId="1" />)
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
