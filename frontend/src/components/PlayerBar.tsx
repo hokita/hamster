@@ -30,9 +30,6 @@ function statusLine(player: PlayerApi): string {
   return `${formatClock(player.position)} / ${formatClock(player.duration)} · ${lang}${upNext}`
 }
 
-const ICON_BUTTON =
-  'flex h-10 min-w-9 items-center justify-center gap-1 rounded-md text-gray-700 hover:bg-gray-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed'
-
 export default function PlayerBar() {
   const player = useOptionalPlayer()
   if (!player?.current) return null
@@ -74,16 +71,15 @@ export default function PlayerBar() {
                 {statusLine(player)}
               </p>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="icon"
               aria-label={`Back ${SEEK_BACK_SEC} seconds`}
               onClick={() => player.seekBy(-SEEK_BACK_SEC)}
               disabled={!canControl}
-              className={`${ICON_BUTTON} text-sm`}
             >
               <FontAwesomeIcon icon={faRotateLeft} aria-hidden="true" />
               <span aria-hidden="true">{SEEK_BACK_SEC}</span>
-            </button>
+            </Button>
             {player.status === 'error' ? (
               <Button size="md" onClick={player.toggle}>
                 Retry
@@ -103,50 +99,48 @@ export default function PlayerBar() {
                 />
               </button>
             )}
-            <button
-              type="button"
+            <Button
+              variant="icon"
               aria-label={`Forward ${SEEK_FORWARD_SEC} seconds`}
               onClick={() => player.seekBy(SEEK_FORWARD_SEC)}
               disabled={!canControl}
-              className={`${ICON_BUTTON} text-sm`}
             >
               <span aria-hidden="true">{SEEK_FORWARD_SEC}</span>
               <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="icon"
               aria-label="Previous"
               onClick={player.previous}
               disabled={!canControl}
-              className={`${ICON_BUTTON} hidden sm:flex`}
+              className="max-sm:hidden"
             >
               <FontAwesomeIcon icon={faBackwardStep} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="icon"
               aria-label="Next"
               onClick={player.next}
               disabled={player.upNext === 0}
-              className={ICON_BUTTON}
             >
               <FontAwesomeIcon icon={faForwardStep} aria-hidden="true" />
-            </button>
+            </Button>
             <Button
-              size="sm"
+              variant="icon"
               className="tabular-nums"
               aria-label={`Speed ${player.rate}×`}
               onClick={() => player.setRate(nextRate(player.rate))}
             >
               {player.rate}×
             </Button>
-            <button
-              type="button"
+            <Button
+              variant="icon"
               aria-label="Close player"
               onClick={player.stop}
-              className={`${ICON_BUTTON} hidden sm:flex`}
+              className="max-sm:hidden"
             >
               <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

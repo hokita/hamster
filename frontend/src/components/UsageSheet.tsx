@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { UsageSummary } from '../api'
+import Button from './Button'
 import {
   formatChars,
   formatReset,
@@ -66,14 +67,9 @@ export default function UsageSheet({
             <span className="whitespace-nowrap text-xs text-gray-500">
               {monthName(usage.month)} · Chirp 3 HD
             </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close usage"
-              className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
-            >
+            <Button variant="icon" onClick={onClose} aria-label="Close usage">
               <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>
         <p className="m-0 mt-2 text-gray-500">

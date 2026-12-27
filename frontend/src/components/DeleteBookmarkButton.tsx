@@ -41,14 +41,9 @@ export default function DeleteBookmarkButton({
 
   if (!isConfirming) {
     return (
-      <button
-        type="button"
-        onClick={() => setIsConfirming(true)}
-        aria-label={`Delete ${label}`}
-        className="flex-shrink-0 p-2 text-gray-500 hover:text-red-600 rounded-md hover:bg-red-50 cursor-pointer"
-      >
+      <Button variant="icon" onClick={() => setIsConfirming(true)} aria-label={`Delete ${label}`}>
         <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />
-      </button>
+      </Button>
     )
   }
 
