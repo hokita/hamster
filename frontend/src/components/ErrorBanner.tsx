@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faRotate, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
+import Button from './Button'
 
 export default function ErrorBanner({
   message,
@@ -17,14 +18,10 @@ export default function ErrorBanner({
       <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
       <span className="min-w-0 flex-1">{message}</span>
       {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 cursor-pointer"
-        >
+        <Button size="sm" className="shrink-0" onClick={onRetry}>
           <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
           Retry
-        </button>
+        </Button>
       )}
     </div>
   )

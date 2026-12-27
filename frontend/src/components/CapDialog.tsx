@@ -4,6 +4,7 @@ import type { BlockedItem } from '../player/engine'
 import { useUsage } from '../usage/useUsage'
 import { formatChars, resetDay, viewerTimeZone } from '../usage/format'
 import { useDialogFocus } from './useDialogFocus'
+import Button from './Button'
 
 function isVisible(): boolean {
   return document.visibilityState === 'visible'
@@ -45,20 +46,10 @@ function CapDialogBody({
           1M. Saved audio keeps playing for free.
         </p>
         <div className="mt-4 flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onAllowPaid}
-            className="rounded-md bg-amber-700 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-800 cursor-pointer"
-          >
+          <Button variant="primary" onClick={onAllowPaid}>
             Allow paid audio{until}
-          </button>
-          <button
-            type="button"
-            onClick={onSavedOnly}
-            className="rounded-md border border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
-          >
-            Play saved audio only
-          </button>
+          </Button>
+          <Button onClick={onSavedOnly}>Play saved audio only</Button>
         </div>
       </div>
     </div>

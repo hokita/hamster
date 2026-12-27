@@ -32,6 +32,7 @@ import BookmarkLoadError from '../components/BookmarkLoadError'
 import { loadErrorOf } from '../loadError'
 import type { LoadError } from '../loadError'
 import { useOptionalPlayer } from '../player/usePlayer'
+import Button from '../components/Button'
 
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 45
@@ -591,22 +592,20 @@ export default function BookmarkPage() {
           )}
           <div className="flex flex-wrap items-center gap-2">
             {storedTranslation !== null && (
-              <button
+              <Button
                 onClick={() =>
                   setJapaneseShownFor(showingTranslation ? null : (bookmark.summary ?? null))
                 }
                 disabled={isGenerating}
-                className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <FontAwesomeIcon icon={faLanguage} aria-hidden="true" />
                 {showingTranslation ? 'Show English' : 'Show Japanese'}
-              </button>
+              </Button>
             )}
             {(regenerateState?.offersButton ?? true) && (
-              <button
+              <Button
                 onClick={handleGenerate}
                 disabled={isGenerating || Boolean(regenerateState?.running)}
-                className="inline-flex items-center gap-2 rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <FontAwesomeIcon
                   icon={isGenerating ? faSpinner : faRotate}
@@ -614,7 +613,7 @@ export default function BookmarkPage() {
                   aria-hidden="true"
                 />
                 {isGenerating ? 'Regenerating…' : 'Regenerate'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -622,10 +621,10 @@ export default function BookmarkPage() {
         <div className="flex flex-col items-start gap-3">
           <p className="m-0 text-gray-500">{emptyState.message}</p>
           {emptyState.offersButton && (
-            <button
+            <Button
+              variant="primary"
               onClick={handleGenerate}
               disabled={isGenerating || emptyState.running}
-              className="inline-flex items-center gap-2 rounded-md bg-amber-700 px-3 py-2 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <FontAwesomeIcon
                 icon={isGenerating ? faSpinner : faWandMagicSparkles}
@@ -633,7 +632,7 @@ export default function BookmarkPage() {
                 aria-hidden="true"
               />
               {isGenerating ? 'Generating…' : emptyState.failed ? 'Try again' : 'Generate summary'}
-            </button>
+            </Button>
           )}
         </div>
       )}
