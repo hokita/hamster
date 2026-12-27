@@ -57,7 +57,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
 
   return (
     <div className="mt-10">
-      <h2 className="mt-0 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
+      <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">
         Ask a question
       </h2>
       <p className="m-0 mb-3 text-sm text-gray-500">Ask about this article or any other topic.</p>

@@ -564,9 +564,7 @@ export default function BookmarkPage() {
         </div>
       )}
 
-      <h2 className="mt-8 mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        Summary
-      </h2>
+      <h2 className="mt-8 mb-3 text-base font-semibold text-gray-900">Summary</h2>
 
       {bookmark.summary ? (
         <div className="flex flex-col items-start gap-4">
