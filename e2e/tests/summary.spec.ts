@@ -75,7 +75,10 @@ test.describe('bookmark summary page', () => {
   test('shows an error for a bookmark that does not exist', async ({ page }) => {
     await page.goto('/bookmarks/does-not-exist')
 
-    await expect(page.getByText('Failed to load this bookmark.')).toBeVisible()
+    await expect(
+      page.getByText('This bookmark no longer exists. It may have been deleted.')
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Back to bookmarks' })).toBeVisible()
   })
 })

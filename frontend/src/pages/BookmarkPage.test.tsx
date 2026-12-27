@@ -23,6 +23,8 @@ const bookmark = {
   createdAt: '2024-01-01T00:00:00.000Z',
 }
 
+const LOAD_ERROR = "Couldn't load this bookmark. Check your connection, then retry."
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/bookmarks/1']}>
@@ -348,11 +350,46 @@ describe('BookmarkPage', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Generating/ })).toBeDisabled())
   })
 
-  it('shows an error with a way back when the bookmark cannot be loaded', async () => {
-    vi.mocked(api.getBookmark).mockRejectedValue(new Error('API error: 404'))
+  it('shows an error with Retry and a way back when the bookmark cannot be loaded', async () => {
+    vi.mocked(api.getBookmark).mockRejectedValue(new Error('API error: 500'))
     renderPage()
-    expect(await screen.findByText('Failed to load this bookmark.')).toBeInTheDocument()
+    expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Back/ })).toHaveAttribute('href', '/')
+  })
+
+  it('says the bookmark is gone, without Retry, when the server answers 404', async () => {
+    vi.mocked(api.getBookmark).mockRejectedValue(
+      Object.assign(new Error('API error: 404'), { status: 404 })
+    )
+    renderPage()
+    expect(
+      await screen.findByText('This bookmark no longer exists. It may have been deleted.')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Back/ })).toHaveAttribute('href', '/')
+  })
+
+  it('retries a failed load and shows the bookmark once it succeeds', async () => {
+    vi.mocked(api.getBookmark)
+      .mockRejectedValueOnce(new Error('API error: 500'))
+      .mockResolvedValueOnce(bookmark)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('Example Article')).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
+  })
+
+  it('shows the loading indicator while a retry is in flight', async () => {
+    vi.mocked(api.getBookmark)
+      .mockRejectedValueOnce(new Error('API error: 500'))
+      .mockReturnValueOnce(new Promise(() => {}))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('status', { name: 'Loading bookmark' })).toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
   })
 
   it("resets loading and stale state when the route's id changes", async () => {
@@ -792,7 +829,7 @@ describe('BookmarkPage summary polling', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
-    expect(screen.queryByText('Failed to load this bookmark.')).not.toBeInTheDocument()
+    expect(screen.queryByText(LOAD_ERROR)).not.toBeInTheDocument()
     expect(screen.getByText('No summary yet.')).toBeInTheDocument()
 
     await act(async () => {

@@ -28,6 +28,9 @@ import DeleteBookmarkButton from '../components/DeleteBookmarkButton'
 import ReadToggleButton from '../components/ReadToggleButton'
 import ArticleChat from '../components/ArticleChat'
 import ListenControls from '../components/ListenControls'
+import BookmarkLoadError from '../components/BookmarkLoadError'
+import { loadErrorOf } from '../loadError'
+import type { LoadError } from '../loadError'
 import { useOptionalPlayer } from '../player/usePlayer'
 
 const POLL_INTERVAL_MS = 2000
@@ -147,7 +150,8 @@ export default function BookmarkPage() {
   const navigate = useNavigate()
   const [bookmark, setBookmark] = useState<Bookmark | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
+  const [loadError, setLoadError] = useState<LoadError | null>(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [isGenerating, setIsGenerating] = useState(false)
   const [generateFailed, setGenerateFailed] = useState(false)
   const [generateFailureCode, setGenerateFailureCode] = useState<string | undefined>(undefined)
@@ -167,7 +171,7 @@ export default function BookmarkPage() {
     setLoadedId(id)
     setIsLoading(true)
     setBookmark(null)
-    setLoadError(false)
+    setLoadError(null)
     setGenerateFailed(false)
     setGenerateFailureCode(undefined)
     setIsGenerating(false)
@@ -227,8 +231,8 @@ export default function BookmarkPage() {
         setBookmark(adopt(result, fid))
         setNow(Date.now())
       })
-      .catch(() => {
-        if (!cancelled) setLoadError(true)
+      .catch((error: unknown) => {
+        if (!cancelled) setLoadError(loadErrorOf(error))
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -236,7 +240,13 @@ export default function BookmarkPage() {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, loadAttempt])
+
+  function retryLoad() {
+    setLoadError(null)
+    setIsLoading(true)
+    setLoadAttempt((attempt) => attempt + 1)
+  }
 
   const videoState = bookmark?.videoId ? bookmark.videoSummaryState : undefined
   const videoRunning = isFreshRunning(videoState, now)
@@ -433,19 +443,8 @@ export default function BookmarkPage() {
     )
   }
 
-  if (loadError || !bookmark) {
-    return (
-      <div className="max-w-2xl mx-auto px-4 pt-6">
-        <div className="flex items-center gap-2 bg-red-50 border border-red-200 rounded-md px-3 py-2 text-red-700 text-sm">
-          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-          Failed to load this bookmark.
-        </div>
-        <Link to="/" className="inline-flex items-center gap-1.5 mt-4 text-sm text-gray-500">
-          <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-          Back to bookmarks
-        </Link>
-      </div>
-    )
+  if (!bookmark) {
+    return <BookmarkLoadError error={loadError ?? 'failed'} onRetry={retryLoad} />
   }
 
   const hostname = hostnameOf(bookmark.url)

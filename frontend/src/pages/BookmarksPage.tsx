@@ -1,12 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { signOut } from 'firebase/auth'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-  faPlay,
-  faRightFromBracket,
-  faTriangleExclamation,
-  faSpinner,
-} from '@fortawesome/free-solid-svg-icons'
+import { faPlay, faRightFromBracket, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { auth } from '../firebase'
 import { api } from '../api'
 import type { Bookmark } from '../api'
@@ -17,6 +12,7 @@ import { buildUnreadQueue } from '../player/queue'
 import { useUsage } from '../usage/useUsage'
 import UsageChip from '../components/UsageChip'
 import UsageBanner from '../components/UsageBanner'
+import ErrorBanner from '../components/ErrorBanner'
 
 function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
   return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
@@ -34,6 +30,8 @@ function matchesFilter(bookmark: Bookmark, filter: ReadFilter): boolean {
   if (filter === 'all') return true
   return bookmark.isRead === (filter === 'read')
 }
+
+const LOAD_ERROR = "Couldn't load your bookmarks. Check your connection, then retry."
 
 const EMPTY_MESSAGES: Record<ReadFilter, string | undefined> = {
   all: undefined,
@@ -106,7 +104,7 @@ export default function BookmarksPage() {
       }
       if (id !== null && id === requestId.current) setError(null)
     } catch {
-      if (id !== null && id === requestId.current) setError('Failed to load bookmarks.')
+      if (id !== null && id === requestId.current) setError(LOAD_ERROR)
     } finally {
       if (fid === fetchId.current) setIsLoading(false)
     }
@@ -128,7 +126,7 @@ export default function BookmarksPage() {
       })
       .catch(() => {
         if (cancelled || id !== requestId.current) return
-        setError('Failed to load bookmarks.')
+        setError(LOAD_ERROR)
       })
       .finally(() => {
         if (cancelled || fid !== fetchId.current) return
@@ -138,6 +136,12 @@ export default function BookmarksPage() {
       cancelled = true
     }
   }, [])
+
+  function retryLoad() {
+    setError(null)
+    setIsLoading(true)
+    void refresh()
+  }
 
   async function handleAdd(bookmark: { url: string }) {
     let created
@@ -260,10 +264,11 @@ export default function BookmarksPage() {
       </div>
       <UsageBanner />
       {error && (
-        <div className="mx-4 mt-4 flex items-center gap-2 bg-red-50 border border-red-200 rounded-md px-3 py-2 text-red-700 text-sm">
-          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-          {error}
-        </div>
+        <ErrorBanner
+          message={error}
+          onRetry={error === LOAD_ERROR ? retryLoad : undefined}
+          className="mx-4 mt-4"
+        />
       )}
       <BookmarkForm onAdd={handleAdd} />
       <div className="flex items-center gap-2 px-4 pb-1">
