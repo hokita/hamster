@@ -279,10 +279,10 @@ export default function BookmarksPage() {
               type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`rounded-full px-3 py-1 text-sm cursor-pointer ${
+              className={`rounded-full border px-3 py-1 text-sm cursor-pointer ${
                 filter === value
-                  ? 'bg-amber-700 text-white'
-                  : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                  ? 'border-gray-900 text-gray-900'
+                  : 'border-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
               }`}
             >
               {label}
@@ -293,7 +293,7 @@ export default function BookmarksPage() {
           <button
             type="button"
             onClick={() => playFrom()}
-            className="ml-auto inline-flex items-center gap-2 rounded-full bg-gray-900 px-3 py-1 text-sm font-medium text-white hover:bg-gray-700 cursor-pointer"
+            className="ml-auto inline-flex items-center gap-2 rounded-full border border-gray-300 px-3 py-1 text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
           >
             <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
             Play unread ({unreadCount})

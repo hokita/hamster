@@ -60,7 +60,7 @@ export default function PlayerBar() {
             aria-valuenow={percent}
             className="h-1 w-full rounded-full bg-gray-200"
           >
-            <div className="h-1 rounded-full bg-gray-900" style={{ width: `${percent}%` }} />
+            <div className="h-1 rounded-full bg-amber-700" style={{ width: `${percent}%` }} />
           </div>
           <div className="mt-2 flex items-center gap-1 sm:gap-2">
             <div className="min-w-0 flex-1">
@@ -97,7 +97,7 @@ export default function PlayerBar() {
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 onClick={player.toggle}
                 disabled={!canControl}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-gray-900 text-white hover:bg-gray-700 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
                 <FontAwesomeIcon
                   icon={player.status === 'loading' ? faSpinner : isPlaying ? faPause : faPlay}
