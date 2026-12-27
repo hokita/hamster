@@ -5,6 +5,7 @@ import { faLink, faArrowUpRightFromSquare, faPlay } from '@fortawesome/free-soli
 import type { Bookmark } from '../api'
 import { formatRelativeTime } from '../relativeTime'
 import { describeBookmark } from '../bookmarkLabel'
+import Button from './Button'
 import DeleteBookmarkButton from './DeleteBookmarkButton'
 import ReadToggleButton from './ReadToggleButton'
 import SummaryPreview from './SummaryPreview'
@@ -222,15 +223,14 @@ export default function BookmarkList({
                 </span>
               </Link>
               {onPlay && bookmark.summary && (
-                <button
-                  type="button"
+                <Button
+                  variant="icon"
                   onClick={() => onPlay(bookmark.id)}
                   aria-label={`Listen to ${describeBookmark(bookmark)}`}
                   title="Listen"
-                  className="flex-shrink-0 p-2 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-50 cursor-pointer"
                 >
                   <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
-                </button>
+                </Button>
               )}
               {onToggleRead && (
                 <ReadToggleButton
