@@ -1,9 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import Markdown from 'react-markdown'
-import type { Components } from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faArrowLeft,
@@ -16,11 +12,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api'
 import type { ApiError, Bookmark, VideoSummaryState } from '../api'
-import {
-  GENERIC_SUMMARY_FAILURE_MESSAGE,
-  VIDEO_SUMMARY_RUNNING_MESSAGE,
-  videoSummaryMessage,
-} from '../videoSummaryMessages'
+import { describeEmptyState, describeRegenerateState } from './summaryState'
 import { formatRelativeTime } from '../relativeTime'
 import { textLanguage } from '../textLanguage'
 import { describeBookmark } from '../bookmarkLabel'
@@ -28,6 +20,7 @@ import DeleteBookmarkButton from '../components/DeleteBookmarkButton'
 import ReadToggleButton from '../components/ReadToggleButton'
 import ArticleChat from '../components/ArticleChat'
 import ListenControls from '../components/ListenControls'
+import SummaryBody from '../components/SummaryBody'
 import BookmarkLoadError from '../components/BookmarkLoadError'
 import { loadErrorOf } from '../loadError'
 import type { LoadError } from '../loadError'
@@ -70,82 +63,6 @@ function hostnameOf(url: string): string | null {
   } catch {
     return null
   }
-}
-
-const DISALLOWED_ELEMENTS = ['a']
-
-function SummaryImageText({ alt }: { alt?: string }) {
-  return <>{alt}</>
-}
-
-const LEGACY_BULLET = /^([ \t]*)・[ \t]*(?=\S)/gm
-
-function normalizeLegacyBullets(summary: string): string {
-  return summary.replace(LEGACY_BULLET, '$1- ')
-}
-
-function SummaryHeading({ children }: { children?: ReactNode }) {
-  return <h3 className="m-0 mt-2 text-base font-semibold text-gray-900">{children}</h3>
-}
-
-const SUMMARY_COMPONENTS: Components = {
-  p: ({ children }) => <p className="m-0">{children}</p>,
-  h1: SummaryHeading,
-  h2: SummaryHeading,
-  h3: SummaryHeading,
-  h4: SummaryHeading,
-  h5: SummaryHeading,
-  h6: SummaryHeading,
-  ul: ({ children }) => <ul className="m-0 flex flex-col gap-1.5 list-disc pl-5">{children}</ul>,
-  ol: ({ children }) => <ol className="m-0 flex flex-col gap-1.5 list-decimal pl-5">{children}</ol>,
-  li: ({ children }) => <li className="pl-1">{children}</li>,
-  strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
-  em: ({ children }) => <em className="italic">{children}</em>,
-  code: ({ children }) => (
-    <code className="rounded-md bg-gray-100 px-1 py-0.5 text-[0.9em] text-gray-800">
-      {children}
-    </code>
-  ),
-  pre: ({ children }) => (
-    <pre className="m-0 overflow-x-auto rounded-md bg-gray-100 p-3 text-sm text-gray-800">
-      {children}
-    </pre>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote className="m-0 border-l-2 border-gray-200 pl-3 text-gray-600">
-      {children}
-    </blockquote>
-  ),
-  hr: () => <hr className="m-0 border-gray-200" />,
-  img: SummaryImageText,
-  table: ({ children }) => (
-    <div className="overflow-x-auto">
-      <table className="m-0 w-full border-collapse text-sm">{children}</table>
-    </div>
-  ),
-  th: ({ children }) => (
-    <th className="border-b border-gray-300 px-2 py-1.5 text-left font-semibold text-gray-900">
-      {children}
-    </th>
-  ),
-  td: ({ children }) => (
-    <td className="border-b border-gray-200 px-2 py-1.5 align-top">{children}</td>
-  ),
-}
-
-function SummaryBody({ summary }: { summary: string }) {
-  return (
-    <div lang={textLanguage(summary)} className="flex flex-col gap-3 text-gray-700 leading-relaxed">
-      <Markdown
-        components={SUMMARY_COMPONENTS}
-        remarkPlugins={[remarkGfm]}
-        disallowedElements={DISALLOWED_ELEMENTS}
-        unwrapDisallowed
-      >
-        {normalizeLegacyBullets(summary)}
-      </Markdown>
-    </div>
-  )
 }
 
 export default function BookmarkPage() {
@@ -456,77 +373,16 @@ export default function BookmarkPage() {
   const showingTranslation =
     storedTranslation !== null && japaneseShownFor !== null && japaneseShownFor === bookmark.summary
 
-  function describeEmptyState(): {
-    message: string
-    failed: boolean
-    running: boolean
-    offersButton: boolean
-  } {
-    const failed = (code: string | undefined) => ({
-      message: videoSummaryMessage(code),
-      failed: true,
-      running: false,
-      offersButton: code !== 'video_too_long',
-    })
-    if (isGenerating) {
-      return { message: 'No summary yet.', failed: false, running: false, offersButton: true }
-    }
-    if (generateFailed && generateFailureCode !== undefined) return failed(generateFailureCode)
-    if (videoState && !videoRunning) return failed(videoState.code)
-    if (videoRunning) {
-      return {
-        message: VIDEO_SUMMARY_RUNNING_MESSAGE,
-        failed: false,
-        running: true,
-        offersButton: true,
-      }
-    }
-    if (generateFailed) return failed(undefined)
-    return { message: 'No summary yet.', failed: false, running: false, offersButton: true }
+  const summaryFacts = {
+    isGenerating,
+    generateFailed,
+    generateFailureCode,
+    videoState,
+    videoRunning,
   }
-  const emptyState = describeEmptyState()
+  const emptyState = describeEmptyState(summaryFacts)
 
-  function describeRegenerateState(): {
-    message: string
-    failed: boolean
-    running: boolean
-    offersButton: boolean
-  } | null {
-    const failed = (code: string | undefined) =>
-      code !== undefined && videoSummaryMessage(code) !== GENERIC_SUMMARY_FAILURE_MESSAGE
-        ? {
-            message: `${videoSummaryMessage(code)} The summary above is unchanged.`,
-            failed: true,
-            running: false,
-            offersButton: code !== 'video_too_long',
-          }
-        : {
-            message: "Couldn't regenerate the summary — the one above is unchanged.",
-            failed: true,
-            running: false,
-            offersButton: true,
-          }
-    if (isGenerating) return null
-    if (
-      generateFailed &&
-      generateFailureCode !== undefined &&
-      videoSummaryMessage(generateFailureCode) !== GENERIC_SUMMARY_FAILURE_MESSAGE
-    ) {
-      return failed(generateFailureCode)
-    }
-    if (videoRunning) {
-      return {
-        message: VIDEO_SUMMARY_RUNNING_MESSAGE,
-        failed: false,
-        running: true,
-        offersButton: true,
-      }
-    }
-    if (videoState) return failed(videoState.code)
-    if (generateFailed) return failed(undefined)
-    return null
-  }
-  const regenerateState = describeRegenerateState()
+  const regenerateState = describeRegenerateState(summaryFacts)
 
   return (
     <div className="max-w-2xl mx-auto px-4 pt-6 pb-10">
