@@ -185,16 +185,17 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
       api
         .getBookmark(id)
         .then((result) => {
-          if (cancelled || id !== latestId.current) return
-          const reconciled = adopt(result, fid)
+          const stale = cancelled || id !== latestId.current
+          const reconciled = stale ? result : adopt(result, fid)
           const { summaryAdvanced, labelsAdvanced, anyAdvanced } = pollAdvance(
             reconciled,
             bookmark,
             supersededSummary
           )
           if (!anyAdvanced) return
-          setBookmark(reconciled)
           latestOnChanged.current?.()
+          if (stale) return
+          setBookmark(reconciled)
           if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
           if (summaryAdvanced || (labelsAdvanced && reconciled.labels)) {
             setGenerateFailed(false)
@@ -221,8 +222,14 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     setBookmark((previous) =>
       previous?.videoSummaryState ? { ...previous, videoSummaryState: undefined } : previous
     )
+    function switchedAway() {
+      if (requestedId === latestId.current) return false
+      notifyChanged()
+      return true
+    }
     try {
       const { summary, shortSummary, labels } = await api.generateSummary(requestedId)
+      notifyChanged()
       if (requestedId !== latestId.current) return
       setBookmark((previous) =>
         previous
@@ -230,14 +237,13 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
           : previous
       )
       setWatchedSummary(summary)
-      notifyChanged()
     } catch (error) {
-      if (requestedId !== latestId.current) return
+      if (switchedAway()) return
       const code = errorCode(error)
       const fid = ++bookmarkFetchId.current
       const refreshed = await api.getBookmark(requestedId).catch(() => null)
       if (refreshed) {
-        if (requestedId !== latestId.current) return
+        if (switchedAway()) return
         if (refreshed.summary && refreshed.summary !== summaryBefore) {
           setBookmark(adopt(refreshed, fid))
           setWatchedSummary(refreshed.summary)
@@ -249,7 +255,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
           return
         }
       }
-      if (requestedId !== latestId.current) return
+      if (switchedAway()) return
       if (code === 'video_summary_running') {
         setBookmark((previous) =>
           previous
@@ -279,9 +285,9 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     setBookmark((previous) => (previous ? { ...previous, isRead } : previous))
     try {
       await api.setReadState(requestedId, isRead)
+      notifyChanged()
       if (readToggleToken.current === token && requestedId === latestId.current) {
         pendingRead.current = { token, isRead, settledAtFetchId: bookmarkFetchId.current }
-        notifyChanged()
         setBookmark((previous) =>
           previous && previous.id === requestedId && previous.isRead !== isRead
             ? { ...previous, isRead }

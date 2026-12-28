@@ -180,6 +180,119 @@ describe('Inbox at 1024px and wider', () => {
   })
 })
 
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  let reject: (reason: unknown) => void = () => {}
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+describe('Inbox: a pane save that finishes after another row is selected', () => {
+  beforeEach(() => setViewportWidth(1280))
+
+  async function openFirstThenSelectSecond(start: () => void) {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    start()
+    fireEvent.click(row('Second article'))
+    await within(pane()).findByText('The second summary.')
+  }
+
+  it('still refreshes the list after a read toggle', async () => {
+    const save = deferred<void>()
+    vi.mocked(api.setReadState).mockReturnValue(save.promise)
+    await openFirstThenSelectSecond(() =>
+      fireEvent.click(within(pane()).getByRole('button', { name: /Mark .* as read/ }))
+    )
+    vi.mocked(api.listBookmarks).mockResolvedValue([{ ...first, isRead: true }, second])
+
+    await act(async () => save.resolve())
+
+    expect(await within(row('First article')).findByText(/Read/)).toBeInTheDocument()
+    expect(within(pane()).getByText('The second summary.')).toBeInTheDocument()
+  })
+
+  it('still refreshes the list after a regeneration', async () => {
+    const regeneration = deferred<{ summary: string; shortSummary: string; labels: string[] }>()
+    vi.mocked(api.generateSummary).mockReturnValue(regeneration.promise)
+    await openFirstThenSelectSecond(() => {
+      fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Regenerate' }))
+    })
+    vi.mocked(api.listBookmarks).mockResolvedValue([
+      { ...first, summary: 'A new take.', shortSummary: 'New in short.' },
+      second,
+    ])
+
+    await act(async () =>
+      regeneration.resolve({ summary: 'A new take.', shortSummary: 'New in short.', labels: [] })
+    )
+
+    expect(await within(list()).findByText('New in short.')).toBeInTheDocument()
+    expect(within(pane()).getByText('The second summary.')).toBeInTheDocument()
+  })
+
+  it('still refreshes the list after a failed regeneration, which may have saved anyway', async () => {
+    const regeneration = deferred<{ summary: string; shortSummary: string; labels: string[] }>()
+    vi.mocked(api.generateSummary).mockReturnValue(regeneration.promise)
+    await openFirstThenSelectSecond(() => {
+      fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Regenerate' }))
+    })
+    vi.mocked(api.listBookmarks).mockResolvedValue([
+      { ...first, summary: 'Saved before the error.', shortSummary: 'Saved in short.' },
+      second,
+    ])
+
+    await act(async () => regeneration.reject(new Error('API error: 504')))
+
+    expect(await within(list()).findByText('Saved in short.')).toBeInTheDocument()
+    expect(within(pane()).getByText('The second summary.')).toBeInTheDocument()
+  })
+
+  it('still refreshes the list when a summary poll lands after the switch', async () => {
+    vi.useFakeTimers()
+    try {
+      const unsummarized = { ...first, summary: undefined, shortSummary: undefined }
+      const polled = deferred<Bookmark>()
+      vi.mocked(api.listBookmarks).mockResolvedValue([unsummarized, second])
+      vi.mocked(api.getBookmark)
+        .mockResolvedValueOnce(unsummarized)
+        .mockReturnValueOnce(polled.promise)
+        .mockResolvedValue(second)
+      renderInbox('/bookmarks/b1')
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(within(pane()).getByText('No summary yet.')).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000)
+      })
+      expect(api.getBookmark).toHaveBeenCalledTimes(2)
+      fireEvent.click(row('Second article'))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(within(pane()).getByText('The second summary.')).toBeInTheDocument()
+      vi.mocked(api.listBookmarks).mockResolvedValue([first, second])
+
+      await act(async () => {
+        polled.resolve(first)
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(api.listBookmarks).toHaveBeenCalledTimes(2)
+      expect(within(list()).getByText('First in short.')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('Inbox below 1024px', () => {
   it('shows only the summary at /bookmarks/:id, with a way back', async () => {
     renderInbox('/bookmarks/b1')
