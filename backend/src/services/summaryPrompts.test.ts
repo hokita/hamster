@@ -87,6 +87,7 @@ describe('writing principles', () => {
     it(`puts them in the ${name} prompt`, async () => {
       const [prompt] = await PROMPTS[name]()
       expect(prompt).toContain('Lead with the main point')
+      expect(prompt).toContain('opinion or advice,\n  say so in that sentence')
       expect(prompt).toContain('names, numbers, dates, versions, amounts, and results')
       expect(prompt).toContain('No filler and no hype')
       expect(prompt).toContain('no restating the title')
@@ -102,6 +103,10 @@ describe('writing principles', () => {
     const [video] = await PROMPTS['youtube-summary']()
     expect(article).toContain('Attribute opinions to the author')
     expect(video).toContain('Attribute opinions to the speaker')
+    expect(article).toContain("the author's opinion or advice")
+    expect(video).toContain("the speaker's opinion or advice")
+    expect(article).toContain('name the author if the article does')
+    expect(video).toContain('name the speaker if the video does')
   })
 
   for (const name of SHORT) {
@@ -109,6 +114,7 @@ describe('writing principles', () => {
       const prompts = await PROMPTS[name]()
       for (const prompt of prompts) {
         expect(prompt).toContain('State the conclusion or result first')
+        expect(prompt).toContain("If it is the author's opinion, say whose it is.")
         expect(prompt).toContain('a name, number, date, version, or result')
         expect(prompt).toContain('No filler or hype')
         expect(prompt).toContain('Return exactly one concise, complete sentence.')

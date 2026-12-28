@@ -54,7 +54,8 @@ Never draw diagrams or ASCII art; they cannot be shown. Describe a flow as bulle
 
 Summary writing rules. Where another rule in these instructions is more specific, follow that rule instead.
 - Lead with the main point: the overview's first sentence states the video's conclusion,
-  result, or recommendation, not its topic.
+  result, or recommendation, not its topic. When that point is the speaker's opinion or advice,
+  say so in that sentence and name the speaker if the video does ("Jane Doe argues that…").
 - Prefer concrete facts: names, numbers, dates, versions, amounts, and results, as the
   video states them.
 - No filler and no hype: never open with "This video discusses…" or 「この動画では…」, no

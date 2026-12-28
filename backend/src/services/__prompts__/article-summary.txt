@@ -16,7 +16,8 @@ Never draw diagrams or ASCII art; they cannot be shown. Describe a flow as bulle
 
 Summary writing rules. Where another rule in these instructions is more specific, follow that rule instead.
 - Lead with the main point: the overview's first sentence states the article's conclusion,
-  result, or recommendation, not its topic.
+  result, or recommendation, not its topic. When that point is the author's opinion or advice,
+  say so in that sentence and name the author if the article does ("Jane Doe argues that…").
 - Prefer concrete facts: names, numbers, dates, versions, amounts, and results, as the
   article states them.
 - No filler and no hype: never open with "This article discusses…" or 「本記事では…」, no
