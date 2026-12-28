@@ -42,7 +42,7 @@ test.describe('icon buttons', () => {
   test('the usage sheet close button is a 40px target', async ({ page }) => {
     await seedUsageMonth(850_000)
     await signIn(page)
-    await page.getByRole('button', { name: /Read-aloud usage/ }).click()
+    await page.getByRole('button', { name: /^Read-aloud \d+% used$/ }).click()
     await expect(page.getByRole('dialog', { name: 'Read-aloud usage' })).toBeVisible()
 
     expect(await iconButtonsBelow(page, MIN_TARGET_PX)).toEqual([])

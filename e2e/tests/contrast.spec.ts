@@ -33,7 +33,7 @@ test.describe('contrast', () => {
 
   test('the usage sheet meets WCAG AA', async ({ page }) => {
     await signIn(page)
-    await page.getByRole('button', { name: 'Read-aloud usage 85 percent' }).click()
+    await page.getByRole('button', { name: 'Read-aloud 85% used' }).click()
     await expect(page.getByRole('dialog', { name: 'Read-aloud usage' })).toBeVisible()
 
     expect(await lowContrast(page)).toEqual([])

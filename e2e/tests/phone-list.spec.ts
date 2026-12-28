@@ -26,21 +26,24 @@ test.describe('bookmark list on a 390px phone', () => {
     expect(Math.round(height / lineHeight)).toBe(2)
   })
 
-  test('keeps listen and mark-read on the row, and open and delete on the bookmark page', async ({
+  test('keeps only Listen on the row, with read, open and delete on the bookmark page', async ({
     page,
   }) => {
     const label = `${LONG_TITLE} on vercel.example.com/isr`
     await expect(page.getByRole('button', { name: `Listen to ${label}` })).toBeVisible()
-    await expect(page.getByRole('button', { name: `Mark ${label} as read` })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Mark ${label} as read`, includeHidden: true })
+    ).toHaveCount(0)
     await expect(
       page.getByRole('button', { name: `Delete ${label}`, includeHidden: true })
-    ).toBeHidden()
+    ).toHaveCount(0)
     await expect(
       page.getByRole('link', { name: 'Open vercel.example.com in a new tab', includeHidden: true })
-    ).toBeHidden()
+    ).toHaveCount(0)
 
     await page.getByRole('link', { name: new RegExp(LONG_TITLE) }).click()
     await expect(page.getByRole('button', { name: `Delete ${label}` })).toBeVisible()
+    await expect(page.getByRole('button', { name: `Mark ${label} as read` })).toBeVisible()
     await expect(page.getByRole('link', { name: /vercel\.example\.com/ })).toHaveAttribute(
       'href',
       'https://vercel.example.com/isr'

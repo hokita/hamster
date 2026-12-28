@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test'
 
-const USAGE_CHIP = 'Read-aloud usage'
-
 export interface SmallTarget {
   name: string
   width: number
@@ -10,7 +8,7 @@ export interface SmallTarget {
 
 export function iconButtonsBelow(page: Page, minSize: number): Promise<SmallTarget[]> {
   return page.evaluate(
-    ({ minSize, usageChip }) => {
+    ({ minSize }) => {
       const buttons = document.querySelectorAll<HTMLButtonElement>(
         'button[aria-label]:not([aria-pressed]):not([role="switch"])'
       )
@@ -20,9 +18,9 @@ export function iconButtonsBelow(page: Page, minSize: number): Promise<SmallTarg
           const { width, height } = button.getBoundingClientRect()
           return { name: button.getAttribute('aria-label') ?? '', width, height }
         })
-        .filter(({ name, width }) => width > 0 && !name.startsWith(usageChip))
+        .filter(({ width }) => width > 0)
         .filter(({ width, height }) => width < minSize || height < minSize)
     },
-    { minSize, usageChip: USAGE_CHIP }
+    { minSize }
   )
 }

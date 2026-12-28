@@ -7,7 +7,6 @@ interface ReadToggleButtonProps {
   isRead: boolean
   onToggle: (isRead: boolean) => void
   isPending?: boolean
-  variant?: 'icon' | 'labeled'
 }
 
 export default function ReadToggleButton({
@@ -15,7 +14,6 @@ export default function ReadToggleButton({
   isRead,
   onToggle,
   isPending,
-  variant = 'icon',
 }: ReadToggleButtonProps) {
   const action = isRead ? 'unread' : 'read'
   const icon = (
@@ -27,28 +25,14 @@ export default function ReadToggleButton({
     />
   )
 
-  if (variant === 'labeled') {
-    return (
-      <Button
-        onClick={() => onToggle(!isRead)}
-        disabled={isPending}
-        aria-label={`Mark ${label} as ${action}`}
-      >
-        {icon}
-        {`Mark as ${action}`}
-      </Button>
-    )
-  }
-
   return (
     <Button
-      variant="icon"
       onClick={() => onToggle(!isRead)}
       disabled={isPending}
       aria-label={`Mark ${label} as ${action}`}
-      title={`Mark as ${action}`}
     >
       {icon}
+      {`Mark as ${action}`}
     </Button>
   )
 }

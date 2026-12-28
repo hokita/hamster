@@ -10,13 +10,8 @@ import {
   summariesLeft,
   viewerTimeZone,
 } from '../usage/format'
+import { USAGE_BAR_COLORS } from '../usage/barColors'
 import { useDialogFocus } from './useDialogFocus'
-
-const BAR_COLORS: Record<UsageSummary['state'], string> = {
-  ok: 'bg-amber-700',
-  warn: 'bg-amber-500',
-  over: 'bg-red-600',
-}
 
 function Row({ label, children }: { label: string; children: string }) {
   return (
@@ -80,7 +75,7 @@ export default function UsageSheet({
         </p>
         <div className="relative mt-3 h-2 w-full rounded-full bg-gray-200">
           <div
-            className={`h-2 rounded-full ${BAR_COLORS[usage.state]}`}
+            className={`h-2 rounded-full ${USAGE_BAR_COLORS[usage.state]}`}
             style={{ width: `${fill}%` }}
           />
           <div aria-hidden="true" className="absolute top-0 left-[80%] h-2 w-0.5 bg-white" />

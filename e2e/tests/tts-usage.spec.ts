@@ -1,11 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { signIn } from '../fixtures/auth'
-import {
-  clearFirestore,
-  countDocuments,
-  seedBookmark,
-  seedUsageMonth,
-} from '../fixtures/firestore'
+import { clearFirestore, countDocuments, seedBookmark, seedUsageMonth } from '../fixtures/firestore'
 
 test.describe('read-aloud usage meter', () => {
   test.beforeEach(async () => {
@@ -16,12 +11,12 @@ test.describe('read-aloud usage meter', () => {
     await seedUsageMonth(850_000)
     await signIn(page)
 
-    const chip = page.getByRole('button', { name: 'Read-aloud usage 85 percent' })
-    await expect(chip).toHaveText('85%')
-    await expect(chip).toHaveAttribute('data-state', 'warn')
-    await expect(page.getByRole('status')).toContainText("85 % of this month's free characters")
+    const meter = page.getByRole('button', { name: 'Read-aloud 85% used' })
+    await expect(meter).toHaveText('Read-aloud 85% used')
+    await expect(meter).toHaveAttribute('data-state', 'warn')
+    await expect(page.getByText(/free characters used/)).toHaveCount(0)
 
-    await chip.click()
+    await meter.click()
     const sheet = page.getByRole('dialog', { name: 'Read-aloud usage' })
     await expect(sheet).toContainText('850,000 / 1,000,000 chars')
     await page.keyboard.press('Escape')
@@ -37,7 +32,7 @@ test.describe('read-aloud usage meter', () => {
     })
     await signIn(page)
 
-    await expect(page.getByRole('button', { name: 'Read-aloud usage 100 percent' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Read-aloud 100% used' })).toBeVisible()
     await page.getByRole('button', { name: 'Play unread (1)' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Free read-aloud limit reached' })

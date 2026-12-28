@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -7,8 +7,6 @@ vi.mock('../api', () => ({
     listBookmarks: vi.fn(),
     createBookmark: vi.fn(),
     generateSummary: vi.fn(),
-    deleteBookmark: vi.fn(),
-    setReadState: vi.fn(),
   },
 }))
 vi.mock('../firebase', () => ({ auth: {} }))
@@ -648,160 +646,6 @@ describe('BookmarksPage', () => {
     expect(screen.getByRole('link', { name: /New Site/ })).toBeInTheDocument()
   })
 
-  it('deletes a bookmark and drops it from the list', async () => {
-    vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
-        id: '1',
-        url: 'https://example.com',
-        title: 'Example Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-      {
-        id: '2',
-        url: 'https://other.example',
-        title: 'Other Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-    ])
-    vi.mocked(api.deleteBookmark).mockResolvedValue(undefined)
-    renderPage()
-    await screen.findByRole('link', { name: /Example Site/ })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Example Site on example.com' }))
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm deleting Example Site on example.com' })
-    )
-
-    await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /Example Site/ })).not.toBeInTheDocument()
-    )
-    expect(api.deleteBookmark).toHaveBeenCalledWith('1')
-    expect(api.listBookmarks).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('link', { name: /Other Site/ })).toBeInTheDocument()
-  })
-
-  it('keeps the bookmark and shows an error when the delete fails', async () => {
-    vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
-        id: '1',
-        url: 'https://example.com',
-        title: 'Example Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-    ])
-    vi.mocked(api.deleteBookmark).mockRejectedValue(new Error('API error: 500'))
-    renderPage()
-    await screen.findByRole('link', { name: /Example Site/ })
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Example Site on example.com' }))
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm deleting Example Site on example.com' })
-    )
-
-    expect(await screen.findByText('Failed to delete bookmark.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Example Site/ })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Delete Example Site on example.com' })
-    ).toBeInTheDocument()
-  })
-
-  it('does not let a list fetch issued before a delete put the deleted row back', async () => {
-    let resolveStaleFetch!: (value: Bookmark[]) => void
-    const initial = [
-      {
-        id: '1',
-        url: 'https://example.com',
-        title: 'Example Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-    ]
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce(initial)
-    vi.mocked(api.deleteBookmark).mockResolvedValue(undefined)
-    renderPage()
-    await screen.findByRole('link', { name: /Example Site/ })
-
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '2',
-      url: 'https://other.example',
-      title: 'Other Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
-    vi.mocked(api.listBookmarks).mockReturnValueOnce(
-      new Promise<Bookmark[]>((resolve) => {
-        resolveStaleFetch = resolve
-      })
-    )
-    fireEvent.change(screen.getByLabelText('URL'), {
-      target: { value: 'https://other.example' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(2))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Example Site on example.com' }))
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm deleting Example Site on example.com' })
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /Example Site/ })).not.toBeInTheDocument()
-    )
-
-    await act(async () => {
-      resolveStaleFetch(initial)
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-    expect(screen.queryByRole('link', { name: /Example Site/ })).not.toBeInTheDocument()
-  })
-
-  it('keeps a concurrently added bookmark from the same in-flight fetch it filters the deleted one out of', async () => {
-    let resolveAddRefresh!: (value: Bookmark[]) => void
-    const deleted = {
-      id: '1',
-      url: 'https://example.com',
-      title: 'Example Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    }
-    const added = {
-      id: '2',
-      url: 'https://other.example',
-      title: 'Other Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    }
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce([deleted])
-    vi.mocked(api.deleteBookmark).mockResolvedValue(undefined)
-    vi.mocked(api.createBookmark).mockResolvedValue(added)
-    vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 503'))
-    renderPage()
-    await screen.findByRole('link', { name: /Example Site/ })
-
-    vi.mocked(api.listBookmarks).mockReturnValueOnce(
-      new Promise<Bookmark[]>((resolve) => {
-        resolveAddRefresh = resolve
-      })
-    )
-    fireEvent.change(screen.getByLabelText('URL'), {
-      target: { value: 'https://other.example' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(2))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Example Site on example.com' }))
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Confirm deleting Example Site on example.com' })
-    )
-    await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /Example Site/ })).not.toBeInTheDocument()
-    )
-
-    await act(async () => {
-      resolveAddRefresh([deleted, added])
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
-
-    expect(screen.getByRole('link', { name: /Other Site/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Example Site/ })).not.toBeInTheDocument()
-  })
-
   it('does not surface an error when summary generation fails', async () => {
     vi.mocked(api.createBookmark).mockResolvedValue({
       id: '42',
@@ -856,178 +700,6 @@ describe('BookmarksPage', () => {
   })
 })
 
-describe('BookmarksPage read flag', () => {
-  const unread: Bookmark = {
-    id: '1',
-    url: 'https://example.com',
-    title: 'Example Site',
-    isRead: false,
-    createdAt: '2024-01-01T00:00:00.000Z',
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(api.listBookmarks).mockResolvedValue([unread])
-    vi.mocked(api.setReadState).mockResolvedValue(undefined)
-    vi.mocked(api.generateSummary).mockResolvedValue({ summary: 'A summary.' })
-  })
-
-  it('stores the flag for the row that was clicked', async () => {
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /as read/ }))
-    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('1', true))
-  })
-
-  it('marks the row read straight away, before the write settles', async () => {
-    let resolveWrite!: () => void
-    vi.mocked(api.setReadState).mockReturnValue(
-      new Promise<void>((resolve) => {
-        resolveWrite = resolve
-      })
-    )
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /as read/ }))
-
-    expect(await screen.findByRole('button', { name: /as unread/ })).toBeInTheDocument()
-    await act(async () => {
-      resolveWrite()
-    })
-    expect(screen.getByRole('button', { name: /as unread/ })).toBeInTheDocument()
-  })
-
-  it('puts the row back and says so when the write fails', async () => {
-    vi.mocked(api.setReadState).mockRejectedValue(new Error('API error: 500'))
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /as read/ }))
-
-    expect(await screen.findByText('Failed to mark as read.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /as read/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Example Site/ })).not.toHaveTextContent('Read')
-  })
-
-  it('names the direction that failed when unmarking', async () => {
-    vi.mocked(api.listBookmarks).mockResolvedValue([{ ...unread, isRead: true }])
-    vi.mocked(api.setReadState).mockRejectedValue(new Error('API error: 500'))
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /as unread/ }))
-
-    expect(await screen.findByText('Failed to mark as unread.')).toBeInTheDocument()
-  })
-
-  it('keeps the flag when a response from a fetch issued before the write lands afterwards', async () => {
-    const newSite: Bookmark = { ...unread, id: '2', title: 'New Site' }
-    let resolveWrite!: () => void
-    vi.mocked(api.setReadState).mockReturnValue(
-      new Promise<void>((resolve) => {
-        resolveWrite = resolve
-      })
-    )
-    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
-    vi.mocked(api.listBookmarks)
-      .mockResolvedValueOnce([unread])
-      .mockResolvedValueOnce([unread, newSite])
-    vi.mocked(api.createBookmark).mockResolvedValue(newSite)
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /Example Site.* as read/ }))
-    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('1', true))
-
-    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await screen.findByRole('link', { name: /New Site/ })
-
-    expect(screen.getByRole('button', { name: /Example Site.* as unread/ })).toBeInTheDocument()
-
-    await act(async () => {
-      resolveWrite()
-    })
-    expect(screen.getByRole('button', { name: /Example Site.* as unread/ })).toBeInTheDocument()
-  })
-
-  it('keeps a flag a refresh already confirmed when the write then reports failure', async () => {
-    const newSite: Bookmark = { ...unread, id: '2', title: 'New Site' }
-    let failWrite!: (error: Error) => void
-    vi.mocked(api.setReadState).mockReturnValue(
-      new Promise<void>((_resolve, reject) => {
-        failWrite = reject
-      })
-    )
-    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
-    vi.mocked(api.listBookmarks)
-      .mockResolvedValueOnce([unread])
-      .mockResolvedValueOnce([{ ...unread, isRead: true }, newSite])
-    vi.mocked(api.createBookmark).mockResolvedValue(newSite)
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /Example Site.* as read/ }))
-    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('1', true))
-
-    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await screen.findByRole('link', { name: /New Site/ })
-
-    await act(async () => {
-      failWrite(new Error('API error: 500'))
-    })
-
-    expect(screen.getByRole('button', { name: /Example Site.* as unread/ })).toBeInTheDocument()
-    expect(screen.queryByText('Failed to mark as read.')).not.toBeInTheDocument()
-  })
-
-  it('believes a fetch issued after the write, even when it disagrees', async () => {
-    const newSite: Bookmark = { ...unread, id: '2', title: 'New Site' }
-    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
-    vi.mocked(api.listBookmarks)
-      .mockResolvedValueOnce([unread])
-      .mockResolvedValue([unread, newSite])
-    vi.mocked(api.createBookmark).mockResolvedValue(newSite)
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /Example Site.* as read/ }))
-    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('1', true))
-    expect(screen.getByRole('button', { name: /Example Site.* as unread/ })).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await screen.findByRole('link', { name: /New Site/ })
-
-    expect(
-      await screen.findByRole('button', { name: /Example Site.* as read/ })
-    ).toBeInTheDocument()
-  })
-
-  it('lets the server win again once a response agrees with what was stored', async () => {
-    const newSite: Bookmark = { ...unread, id: '2', title: 'New Site' }
-    const otherSite: Bookmark = { ...unread, id: '3', title: 'Other Site' }
-    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
-    vi.mocked(api.listBookmarks)
-      .mockResolvedValueOnce([unread])
-      .mockResolvedValueOnce([{ ...unread, isRead: true }, newSite])
-      .mockResolvedValue([unread, newSite, otherSite])
-    vi.mocked(api.createBookmark).mockResolvedValueOnce(newSite).mockResolvedValueOnce(otherSite)
-
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: /Example Site.* as read/ }))
-    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('1', true))
-
-    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await screen.findByRole('link', { name: /New Site/ })
-    expect(screen.getByRole('button', { name: /Example Site.* as unread/ })).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://other.com' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
-    await screen.findByRole('link', { name: /Other Site/ })
-
-    expect(
-      await screen.findByRole('button', { name: /Example Site.* as read/ })
-    ).toBeInTheDocument()
-  })
-})
-
 describe('BookmarksPage read filter', () => {
   const unreadBookmark = {
     id: '1',
@@ -1047,7 +719,7 @@ describe('BookmarksPage read filter', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.listBookmarks).mockResolvedValue([unreadBookmark, readBookmark])
-    vi.mocked(api.setReadState).mockResolvedValue(undefined)
+    vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
   })
 
   it('heads the list with how many bookmarks the filter shows', async () => {
@@ -1056,10 +728,10 @@ describe('BookmarksPage read filter', () => {
       await screen.findByRole('heading', { level: 1, name: '2 bookmarks' })
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
     expect(screen.getByRole('heading', { level: 1, name: '1 to read' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
     expect(screen.getByRole('heading', { level: 1, name: '1 read' })).toBeInTheDocument()
   })
 
@@ -1082,14 +754,14 @@ describe('BookmarksPage read filter', () => {
 
     expect(await screen.findByRole('link', { name: /Unread Site/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Read Site/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'All' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('hides read bookmarks under the Unread filter', async () => {
     renderPage()
     await screen.findByRole('link', { name: /Unread Site/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
 
     expect(screen.getByRole('link', { name: /Unread Site/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Read Site/ })).not.toBeInTheDocument()
@@ -1099,7 +771,7 @@ describe('BookmarksPage read filter', () => {
     renderPage()
     await screen.findByRole('link', { name: /Unread Site/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
 
     expect(screen.getByRole('link', { name: /Read Site/ })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Unread Site/ })).not.toBeInTheDocument()
@@ -1109,8 +781,8 @@ describe('BookmarksPage read filter', () => {
     renderPage()
     await screen.findByRole('link', { name: /Unread Site/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
 
     expect(api.listBookmarks).toHaveBeenCalledTimes(1)
   })
@@ -1120,7 +792,7 @@ describe('BookmarksPage read filter', () => {
     renderPage()
     await screen.findByRole('link', { name: /Read Site/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
 
     expect(screen.getByText('Nothing unread.')).toBeInTheDocument()
     expect(
@@ -1133,46 +805,22 @@ describe('BookmarksPage read filter', () => {
     renderPage()
     await screen.findByRole('link', { name: /Unread Site/ })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
 
     expect(screen.getByText('Nothing read yet.')).toBeInTheDocument()
-  })
-
-  it('drops a bookmark out of the Unread filter as soon as it is marked read', async () => {
-    renderPage()
-    await screen.findByRole('link', { name: /Unread Site/ })
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Unread Site on example.com as read' }))
-
-    await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /Unread Site/ })).not.toBeInTheDocument()
-    )
-  })
-
-  it('brings the row back into the Unread filter when the write fails', async () => {
-    vi.mocked(api.setReadState).mockRejectedValue(new Error('API error: 500'))
-    renderPage()
-    await screen.findByRole('link', { name: /Unread Site/ })
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Unread Site on example.com as read' }))
-
-    expect(await screen.findByText('Failed to mark as read.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Unread Site/ })).toBeInTheDocument()
   })
 
   it('keeps the chosen filter across a list refresh', async () => {
     renderPage()
     await screen.findByRole('link', { name: /Unread Site/ })
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
 
     vi.mocked(api.createBookmark).mockResolvedValue(unreadBookmark)
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
 
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(2))
-    expect(screen.getByRole('button', { name: 'Read' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Read' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByRole('link', { name: /Unread Site/ })).not.toBeInTheDocument()
   })
 })
@@ -1187,7 +835,7 @@ describe('BookmarksPage empty library under a filter', () => {
     renderPage()
     await screen.findByText('No bookmarks yet — paste a URL above to add one.')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
 
     expect(screen.getByText('No bookmarks yet — paste a URL above to add one.')).toBeInTheDocument()
     expect(screen.queryByText('Nothing unread.')).not.toBeInTheDocument()
@@ -1197,7 +845,7 @@ describe('BookmarksPage empty library under a filter', () => {
     renderPage()
     await screen.findByText('No bookmarks yet — paste a URL above to add one.')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Read' }))
 
     expect(screen.getByText('No bookmarks yet — paste a URL above to add one.')).toBeInTheDocument()
     expect(screen.queryByText('Nothing read yet.')).not.toBeInTheDocument()
@@ -1221,7 +869,7 @@ describe('BookmarksPage malformed list response', () => {
     renderPage()
     await screen.findByText('No bookmarks yet — paste a URL above to add one.')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unread' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
 
     expect(screen.getByText('No bookmarks yet — paste a URL above to add one.')).toBeInTheDocument()
   })

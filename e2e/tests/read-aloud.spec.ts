@@ -33,7 +33,7 @@ test.describe('read-aloud', () => {
     await expect(page.getByRole('link', { name: /Second article/ })).toContainText('Read')
     await expect(page.getByRole('button', { name: 'Play unread (1)' })).toBeVisible()
     expect(await countDocuments('ttsUsage')).toBe(2)
-    await expect(page.getByRole('button', { name: /Read-aloud usage/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Read-aloud \d+% used$/ })).toBeVisible()
   })
 
   test('keeps playing across pages and listens from the bookmark page', async ({ page }) => {
