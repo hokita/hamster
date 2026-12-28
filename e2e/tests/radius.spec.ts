@@ -46,7 +46,7 @@ test.describe('corner radius', () => {
     })
     await signIn(page)
 
-    await page.getByRole('button', { name: 'Read-aloud usage 100 percent' }).click()
+    await page.getByRole('button', { name: 'Read-aloud 100% used' }).click()
     const sheet = page.getByRole('dialog', { name: 'Read-aloud usage' })
     expect(await surfaceRadius(sheet)).toBe(SURFACE_RADIUS)
     await page.getByRole('button', { name: 'Close usage' }).click()
@@ -60,7 +60,7 @@ test.describe('corner radius', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await seedUsageMonth(850_000)
     await signIn(page)
-    await page.getByRole('button', { name: /Read-aloud usage/ }).click()
+    await page.getByRole('button', { name: /^Read-aloud \d+% used$/ }).click()
 
     expect(await surfaceRadius(page.getByRole('dialog', { name: 'Read-aloud usage' }))).toBe(
       SURFACE_RADIUS

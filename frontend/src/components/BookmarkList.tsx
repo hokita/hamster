@@ -1,22 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLink, faArrowUpRightFromSquare, faPlay } from '@fortawesome/free-solid-svg-icons'
+import { faLink, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Bookmark } from '../api'
 import { formatRelativeTime } from '../relativeTime'
 import { describeBookmark } from '../bookmarkLabel'
 import Button from './Button'
-import DeleteBookmarkButton from './DeleteBookmarkButton'
-import ReadToggleButton from './ReadToggleButton'
 import SummaryPreview from './SummaryPreview'
 
 interface BookmarkListProps {
   bookmarks: Bookmark[]
   summarizingIds?: ReadonlySet<string>
-  onDelete?: (id: string) => void
-  deletingIds?: ReadonlySet<string>
-  onToggleRead?: (id: string, isRead: boolean) => void
-  readPendingIds?: ReadonlySet<string>
   onPlay?: (id: string) => void
   emptyMessage?: string
 }
@@ -133,10 +127,6 @@ function originFaviconOf(url: string): string | null {
 export default function BookmarkList({
   bookmarks,
   summarizingIds,
-  onDelete,
-  deletingIds,
-  onToggleRead,
-  readPendingIds,
   onPlay,
   emptyMessage,
 }: BookmarkListProps) {
@@ -231,32 +221,6 @@ export default function BookmarkList({
                 >
                   <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
                 </Button>
-              )}
-              {onToggleRead && (
-                <ReadToggleButton
-                  label={describeBookmark(bookmark)}
-                  isRead={bookmark.isRead}
-                  isPending={readPendingIds?.has(bookmark.id)}
-                  onToggle={(isRead) => onToggleRead(bookmark.id, isRead)}
-                />
-              )}
-              <a
-                href={bookmark.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Open ${hostname ?? bookmark.url} in a new tab`}
-                className="hidden sm:block flex-shrink-0 p-2 text-gray-500 hover:text-gray-700 rounded-md hover:bg-gray-50"
-              >
-                <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-              </a>
-              {onDelete && (
-                <div className="hidden sm:flex">
-                  <DeleteBookmarkButton
-                    label={describeBookmark(bookmark)}
-                    isDeleting={deletingIds?.has(bookmark.id)}
-                    onDelete={() => onDelete(bookmark.id)}
-                  />
-                </div>
               )}
             </div>
           </li>

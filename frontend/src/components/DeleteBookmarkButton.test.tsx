@@ -56,8 +56,8 @@ describe('DeleteBookmarkButton', () => {
     expect(screen.queryByRole('button', { name: 'Delete Example Site' })).not.toBeInTheDocument()
   })
 
-  it('shows the word Delete in the labeled variant', () => {
-    render(<DeleteBookmarkButton label="Example Site" onDelete={vi.fn()} variant="labeled" />)
+  it('says Delete in words, not only with an icon', () => {
+    render(<DeleteBookmarkButton label="Example Site" onDelete={vi.fn()} />)
 
     expect(screen.getByRole('button', { name: 'Delete Example Site' })).toHaveTextContent('Delete')
   })

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import UsageChip from './UsageChip'
+import UsageMeter from './UsageMeter'
 import { baseUsage, fakeUsageApi } from './usageTestKit'
 import { UsageContext } from '../usage/useUsage'
 import type { UsageSummary } from '../api'
@@ -10,12 +10,12 @@ vi.mock('../usage/format', async () => {
   return { ...actual, viewerTimeZone: () => 'Asia/Tokyo' }
 })
 
-function renderChip(usage: UsageSummary | null = baseUsage) {
+function renderMeter(usage: UsageSummary | null = baseUsage) {
   const value = fakeUsageApi(usage)
   render(
     <UsageContext.Provider value={value}>
       <button>outside</button>
-      <UsageChip />
+      <UsageMeter />
     </UsageContext.Provider>
   )
   return value
@@ -25,39 +25,42 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('UsageChip', () => {
-  it('shows the percent with an accessible name', () => {
-    renderChip()
-    const chip = screen.getByRole('button', { name: 'Read-aloud usage 41 percent' })
-    expect(chip).toHaveTextContent('41%')
-    expect(chip).toHaveAttribute('data-state', 'ok')
-    expect(chip.className).toContain('border-gray-300')
+describe('UsageMeter', () => {
+  it('names itself by what it shows: the share of free characters used', () => {
+    renderMeter()
+    const meter = screen.getByRole('button', { name: 'Read-aloud 41% used' })
+    expect(meter).toHaveTextContent('41%')
+    expect(meter).toHaveAttribute('data-state', 'ok')
   })
 
-  it('is amber from 80 % and red at 100 %', () => {
-    const { unmount } = render(
-      <UsageContext.Provider value={fakeUsageApi({ ...baseUsage, percent: 84, state: 'warn' })}>
-        <UsageChip />
-      </UsageContext.Provider>
+  it('marks the warning from 80 %', () => {
+    renderMeter({ ...baseUsage, percent: 84, state: 'warn' })
+    expect(screen.getByRole('button', { name: 'Read-aloud 84% used' })).toHaveAttribute(
+      'data-state',
+      'warn'
     )
-    expect(screen.getByRole('button', { name: /Read-aloud usage/ }).className).toContain('amber')
-    unmount()
-    render(
-      <UsageContext.Provider value={fakeUsageApi({ ...baseUsage, percent: 100, state: 'over' })}>
-        <UsageChip />
-      </UsageContext.Provider>
-    )
-    expect(screen.getByRole('button', { name: /Read-aloud usage/ }).className).toContain('red')
+  })
+
+  it('says the limit is reached with the number, not only in red', () => {
+    renderMeter({ ...baseUsage, percent: 100, state: 'over', remaining: 0 })
+    const meter = screen.getByRole('button', { name: 'Read-aloud 100% used' })
+    expect(meter).toHaveTextContent('100%')
+    expect(meter).toHaveAttribute('data-state', 'over')
+  })
+
+  it('fills its bar to the share used, capped at the limit', () => {
+    renderMeter({ ...baseUsage, percent: 112, state: 'over', remaining: 0 })
+    expect(screen.getByTestId('usage-meter-fill')).toHaveStyle({ width: '100%' })
   })
 
   it('is hidden when read-aloud is off', () => {
-    renderChip(null)
-    expect(screen.queryByRole('button', { name: /Read-aloud usage/ })).not.toBeInTheDocument()
+    renderMeter(null)
+    expect(screen.queryByRole('button', { name: /^Read-aloud/ })).not.toBeInTheDocument()
   })
 
   it('opens the usage sheet with the month details', () => {
-    renderChip()
-    fireEvent.click(screen.getByRole('button', { name: /Read-aloud usage/ }))
+    renderMeter()
+    fireEvent.click(screen.getByRole('button', { name: /^Read-aloud/ }))
     const sheet = screen.getByRole('dialog', { name: 'Read-aloud usage' })
     expect(sheet).toHaveTextContent('December · Chirp 3 HD')
     expect(sheet).toHaveTextContent('412,380 / 1,000,000 chars')
@@ -69,28 +72,28 @@ describe('UsageChip', () => {
   })
 
   it('toggles the hard stop', () => {
-    const value = renderChip()
-    fireEvent.click(screen.getByRole('button', { name: /Read-aloud usage/ }))
+    const value = renderMeter()
+    fireEvent.click(screen.getByRole('button', { name: /^Read-aloud/ }))
     const toggle = screen.getByRole('switch', { name: 'Stop new audio at the free limit' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(toggle)
     expect(value.setHardStop).toHaveBeenCalledWith(false)
   })
 
-  it('closes on Escape and returns focus to the chip', () => {
-    renderChip()
-    const chip = screen.getByRole('button', { name: /Read-aloud usage/ })
-    fireEvent.click(chip)
+  it('closes on Escape and returns focus to the meter', () => {
+    renderMeter()
+    const meter = screen.getByRole('button', { name: /^Read-aloud/ })
+    fireEvent.click(meter)
     const sheet = screen.getByRole('dialog')
     expect(sheet).toContainElement(document.activeElement as HTMLElement)
     fireEvent.keyDown(sheet, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(chip).toHaveFocus()
+    expect(meter).toHaveFocus()
   })
 
   it('keeps focus inside the sheet', () => {
-    renderChip()
-    fireEvent.click(screen.getByRole('button', { name: /Read-aloud usage/ }))
+    renderMeter()
+    fireEvent.click(screen.getByRole('button', { name: /^Read-aloud/ }))
     const sheet = screen.getByRole('dialog')
     const focusable = sheet.querySelectorAll<HTMLElement>('button')
     const last = focusable[focusable.length - 1]
@@ -102,8 +105,8 @@ describe('UsageChip', () => {
   })
 
   it('tells when paid audio is allowed', () => {
-    renderChip({ ...baseUsage, state: 'over', percent: 100, allowPaid: true })
-    fireEvent.click(screen.getByRole('button', { name: /Read-aloud usage/ }))
+    renderMeter({ ...baseUsage, state: 'over', percent: 100, allowPaid: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Read-aloud/ }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Paid audio is allowed until Jan 1.')
   })
 })

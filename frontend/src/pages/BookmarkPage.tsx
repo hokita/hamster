@@ -643,7 +643,6 @@ export default function BookmarkPage() {
           isRead={bookmark.isRead}
           isPending={isTogglingRead}
           onToggle={handleToggleRead}
-          variant="labeled"
         />
         {readToggleFailed && (
           <p className="m-0 flex items-center gap-2 text-sm text-red-700">
@@ -666,7 +665,6 @@ export default function BookmarkPage() {
           label={describeBookmark(bookmark)}
           isDeleting={isDeleting}
           onDelete={handleDelete}
-          variant="labeled"
         />
       </div>
     </div>

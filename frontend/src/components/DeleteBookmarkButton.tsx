@@ -7,14 +7,12 @@ interface DeleteBookmarkButtonProps {
   label: string
   onDelete: () => void
   isDeleting?: boolean
-  variant?: 'icon' | 'labeled'
 }
 
 export default function DeleteBookmarkButton({
   label,
   onDelete,
   isDeleting,
-  variant = 'icon',
 }: DeleteBookmarkButtonProps) {
   const [isConfirming, setIsConfirming] = useState(false)
 
@@ -30,19 +28,11 @@ export default function DeleteBookmarkButton({
     )
   }
 
-  if (!isConfirming && variant === 'labeled') {
+  if (!isConfirming) {
     return (
       <Button onClick={() => setIsConfirming(true)} aria-label={`Delete ${label}`}>
         <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />
         Delete
-      </Button>
-    )
-  }
-
-  if (!isConfirming) {
-    return (
-      <Button variant="icon" onClick={() => setIsConfirming(true)} aria-label={`Delete ${label}`}>
-        <FontAwesomeIcon icon={faTrashCan} aria-hidden="true" />
       </Button>
     )
   }

@@ -10,16 +10,11 @@ import BookmarkList from '../components/BookmarkList'
 import { useOptionalPlayer } from '../player/usePlayer'
 import { buildUnreadQueue } from '../player/queue'
 import { useUsage } from '../usage/useUsage'
-import UsageChip from '../components/UsageChip'
-import UsageBanner from '../components/UsageBanner'
+import UsageMeter from '../components/UsageMeter'
 import ErrorBanner from '../components/ErrorBanner'
 import { listHeading, type ReadFilter } from '../listHeading'
 import Button from '../components/Button'
-import ChipButton from '../components/ChipButton'
-
-function withoutDeleted(list: Bookmark[], deleted: ReadonlySet<string>): Bookmark[] {
-  return deleted.size > 0 ? list.filter((bookmark) => !deleted.has(bookmark.id)) : list
-}
+import SegmentedControl from '../components/SegmentedControl'
 
 const FILTERS: { value: ReadFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -41,7 +36,6 @@ const EMPTY_MESSAGES: Record<ReadFilter, string | undefined> = {
 }
 
 interface PendingRead {
-  isRead: boolean
   settledAtFetchId: number | null
 }
 
@@ -56,22 +50,12 @@ function withPendingReadStates(
     if (!entry) continue
     const answeredAfterWrite =
       entry.settledAtFetchId !== null && issuedFetchId > entry.settledAtFetchId
-    if (answeredAfterWrite || entry.isRead === bookmark.isRead) pending.delete(bookmark.id)
+    if (answeredAfterWrite || bookmark.isRead) pending.delete(bookmark.id)
   }
   if (pending.size === 0) return list
   return list.map((bookmark) => {
-    const entry = pending.get(bookmark.id)
-    return entry === undefined ? bookmark : { ...bookmark, isRead: entry.isRead }
+    return pending.has(bookmark.id) ? { ...bookmark, isRead: true } : bookmark
   })
-}
-
-function reconcile(
-  list: Bookmark[],
-  deleted: ReadonlySet<string>,
-  pendingReads: Map<string, PendingRead>,
-  issuedFetchId: number
-): Bookmark[] {
-  return withPendingReadStates(withoutDeleted(list, deleted), pendingReads, issuedFetchId)
 }
 
 export default function BookmarksPage() {
@@ -81,17 +65,14 @@ export default function BookmarksPage() {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false)
   const [summarizingIds, setSummarizingIds] = useState<ReadonlySet<string>>(new Set())
   const [filter, setFilter] = useState<ReadFilter>('all')
-  const [deletingIds, setDeletingIds] = useState<ReadonlySet<string>>(new Set())
-  const [readPendingIds, setReadPendingIds] = useState<ReadonlySet<string>>(new Set())
   const requestId = useRef(0)
   const fetchId = useRef(0)
   const appliedFetchId = useRef(0)
-  const deletedIds = useRef<Set<string>>(new Set())
   const pendingReadStates = useRef<Map<string, PendingRead>>(new Map())
   const player = useOptionalPlayer()
   const { enabled: audioEnabled } = useUsage()
   const latestBookmarks = useRef<Bookmark[]>([])
-  const latestToggleRead = useRef<(id: string, isRead: boolean) => Promise<void>>(async () => {})
+  const latestMarkRead = useRef<(id: string) => Promise<void>>(async () => {})
 
   const refresh = useCallback(async (options?: { background?: boolean }) => {
     const id = options?.background ? null : ++requestId.current
@@ -100,7 +81,7 @@ export default function BookmarksPage() {
       const result = await api.listBookmarks()
       if (fid > appliedFetchId.current) {
         appliedFetchId.current = fid
-        setBookmarks(reconcile(result, deletedIds.current, pendingReadStates.current, fid))
+        setBookmarks(withPendingReadStates(result, pendingReadStates.current, fid))
         setHasLoadedOnce(true)
       }
       if (id !== null && id === requestId.current) setError(null)
@@ -120,7 +101,7 @@ export default function BookmarksPage() {
       .then((result) => {
         if (cancelled) return
         if (fid === fetchId.current) {
-          setBookmarks(reconcile(result, deletedIds.current, pendingReadStates.current, fid))
+          setBookmarks(withPendingReadStates(result, pendingReadStates.current, fid))
           setHasLoadedOnce(true)
         }
         if (id === requestId.current) setError(null)
@@ -157,54 +138,24 @@ export default function BookmarksPage() {
     void generateSummaryFor(created.id)
   }
 
-  async function handleDelete(id: string) {
+  async function markRead(id: string) {
     const requestNo = ++requestId.current
-    setDeletingIds((previous) => new Set(previous).add(id))
-    try {
-      await api.deleteBookmark(id)
-      deletedIds.current.add(id)
-      setBookmarks((previous) => previous.filter((bookmark) => bookmark.id !== id))
-      if (requestNo === requestId.current) setError(null)
-    } catch {
-      requestId.current++
-      setError('Failed to delete bookmark.')
-    } finally {
-      setDeletingIds((previous) => {
-        const next = new Set(previous)
-        next.delete(id)
-        return next
-      })
-    }
-  }
-
-  async function handleToggleRead(id: string, isRead: boolean) {
-    const requestNo = ++requestId.current
-    pendingReadStates.current.set(id, { isRead, settledAtFetchId: null })
-    setReadPendingIds((previous) => new Set(previous).add(id))
+    pendingReadStates.current.set(id, { settledAtFetchId: null })
     setBookmarks((previous) =>
-      previous.map((bookmark) => (bookmark.id === id ? { ...bookmark, isRead } : bookmark))
+      previous.map((bookmark) => (bookmark.id === id ? { ...bookmark, isRead: true } : bookmark))
     )
     try {
-      await api.setReadState(id, isRead)
+      await api.setReadState(id, true)
       const entry = pendingReadStates.current.get(id)
-      if (entry?.isRead === isRead) entry.settledAtFetchId = fetchId.current
+      if (entry) entry.settledAtFetchId = fetchId.current
       if (requestNo === requestId.current) setError(null)
     } catch {
-      if (pendingReadStates.current.get(id)?.isRead !== isRead) return
-      pendingReadStates.current.delete(id)
+      if (!pendingReadStates.current.delete(id)) return
       setBookmarks((previous) =>
-        previous.map((bookmark) =>
-          bookmark.id === id ? { ...bookmark, isRead: !isRead } : bookmark
-        )
+        previous.map((bookmark) => (bookmark.id === id ? { ...bookmark, isRead: false } : bookmark))
       )
       requestId.current++
-      setError(isRead ? 'Failed to mark as read.' : 'Failed to mark as unread.')
-    } finally {
-      setReadPendingIds((previous) => {
-        const next = new Set(previous)
-        next.delete(id)
-        return next
-      })
+      setError('Failed to mark as read.')
     }
   }
 
@@ -228,7 +179,7 @@ export default function BookmarksPage() {
 
   useEffect(() => {
     latestBookmarks.current = items
-    latestToggleRead.current = handleToggleRead
+    latestMarkRead.current = markRead
   })
 
   const onItemEnded = player?.onItemEnded
@@ -237,7 +188,7 @@ export default function BookmarksPage() {
     return onItemEnded((id) => {
       const ended = latestBookmarks.current.find((bookmark) => bookmark.id === id)
       if (!ended) return false
-      if (!ended.isRead) void latestToggleRead.current(id, true)
+      if (!ended.isRead) void latestMarkRead.current(id)
       return true
     })
   }, [onItemEnded])
@@ -255,17 +206,13 @@ export default function BookmarksPage() {
           {listHeading(hasLoadedOnce && !isLoading ? visible.length : null, filter)}
         </h1>
         <div className="flex items-center gap-3">
-          <UsageChip />
-          <button
-            onClick={() => signOut(auth)}
-            className="flex items-center gap-1.5 rounded-md text-sm text-gray-500 hover:text-gray-700 cursor-pointer"
-          >
+          <UsageMeter />
+          <Button size="sm" onClick={() => signOut(auth)}>
             <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
             Sign out
-          </button>
+          </Button>
         </div>
       </div>
-      <UsageBanner />
       {error && (
         <ErrorBanner
           message={error}
@@ -275,13 +222,12 @@ export default function BookmarksPage() {
       )}
       <BookmarkForm onAdd={handleAdd} />
       <div className="flex items-center gap-2 px-4 pb-1">
-        <div role="group" aria-label="Filter bookmarks by read state" className="flex gap-1">
-          {FILTERS.map(({ value, label }) => (
-            <ChipButton key={value} pressed={filter === value} onClick={() => setFilter(value)}>
-              {label}
-            </ChipButton>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Filter bookmarks by read state"
+          options={FILTERS}
+          value={filter}
+          onChange={setFilter}
+        />
         {unreadCount > 0 && (
           <Button size="md" className="ml-auto" onClick={() => playFrom()}>
             <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
@@ -302,10 +248,6 @@ export default function BookmarksPage() {
           <BookmarkList
             bookmarks={visible}
             summarizingIds={summarizingIds}
-            onDelete={handleDelete}
-            deletingIds={deletingIds}
-            onToggleRead={handleToggleRead}
-            readPendingIds={readPendingIds}
             onPlay={canListen ? (id) => playFrom(id) : undefined}
             emptyMessage={items.length > 0 ? EMPTY_MESSAGES[filter] : undefined}
           />

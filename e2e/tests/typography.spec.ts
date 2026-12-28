@@ -29,7 +29,7 @@ test.describe('type scale', () => {
 
   test('the usage sheet keeps the page at four font sizes', async ({ page }) => {
     await signIn(page)
-    await page.getByRole('button', { name: /Read-aloud usage/ }).click()
+    await page.getByRole('button', { name: /^Read-aloud \d+% used$/ }).click()
     await expect(page.getByRole('dialog', { name: 'Read-aloud usage' })).toBeVisible()
 
     const { fontSizes } = await typographyOf(page)

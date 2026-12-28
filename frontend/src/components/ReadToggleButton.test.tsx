@@ -43,15 +43,8 @@ describe('ReadToggleButton', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('shows the wording on the labeled variant, for the page that has room for it', () => {
-    render(<ReadToggleButton label="Example" isRead={false} onToggle={vi.fn()} variant="labeled" />)
-    expect(screen.getByRole('button', { name: /as read/ })).toHaveTextContent('Mark as read')
-  })
-
-  it('leaves the icon variant unlabelled on screen but named for a screen reader', () => {
+  it('says what it will do in words, not only with an icon', () => {
     render(<ReadToggleButton label="Example" isRead={false} onToggle={vi.fn()} />)
-    const button = screen.getByRole('button', { name: 'Mark Example as read' })
-    expect(button).toHaveTextContent('')
-    expect(button).toHaveAttribute('title', 'Mark as read')
+    expect(screen.getByRole('button', { name: /as read/ })).toHaveTextContent('Mark as read')
   })
 })
