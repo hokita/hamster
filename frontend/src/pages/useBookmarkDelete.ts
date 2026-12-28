@@ -28,8 +28,8 @@ export function useBookmarkDelete(id: string | undefined, onDeleted?: () => void
     setDeleteFailed(false)
     try {
       await api.deleteBookmark(requestedId)
-      if (requestedId !== latestId.current) return
       onDeleted?.()
+      if (requestedId !== latestId.current) return
       navigate('/', { replace: true })
     } catch {
       if (requestedId !== latestId.current) return

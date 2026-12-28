@@ -153,6 +153,31 @@ describe('Inbox at 1024px and wider', () => {
     )
     expect(screen.getByRole('status', { name: 'Current path' })).toHaveTextContent(/^\/$/)
   })
+
+  it('drops a deleted bookmark from the list even after another row was selected mid-delete', async () => {
+    let finishDelete: () => void = () => {}
+    vi.mocked(api.deleteBookmark).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishDelete = resolve
+      })
+    )
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm deleting/ }))
+
+    fireEvent.click(row('Second article'))
+    await within(pane()).findByText('The second summary.')
+    vi.mocked(api.listBookmarks).mockResolvedValue([second])
+    await act(async () => finishDelete())
+
+    await waitFor(() =>
+      expect(within(list()).queryByRole('link', { name: /First article/ })).not.toBeInTheDocument()
+    )
+    expect(within(pane()).getByText('The second summary.')).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Current path' })).toHaveTextContent('/bookmarks/b2')
+  })
 })
 
 describe('Inbox below 1024px', () => {
