@@ -22,6 +22,9 @@ PRs #80â€“#84 merged after the page's as-is capture and covered part of steps 1â
 | Step 2: wrapping titles | No change | `line-clamp-2` since #81 (`BookmarkList.tsx:190`) |
 | Step 2: heading "3 unread of 5 saved" | Keep #83's heading ("3 bookmarks" / "2 to read" / "1 read", `listHeading.ts`) | #83 chose "to read" so the heading does not repeat the filter label |
 | Step 2: one play action per row | Also on desktop: #81 left four row icons from 640px (`BookmarkList.tsx:248,253`) | The page's rule is one action per row at every width |
+| Step 3 phone mock: More in the top bar, Mark as read under the summary | One action bar on every width; on phones Mark as read and More wrap to a second row, left-aligned | One layout to test and maintain. Moving More to the top bar belongs with step 4's layout work |
+| Step 3: no "Summary" heading in the mock | Kept as a visually hidden `h2` | Screen-reader heading navigation still lands on the summary |
+| Step 3 mock: selected language segment filled dark | Outlined segment, the same `SegmentedControl` as step 2's filter | A filled segment would be a second filled control next to Listen; one component for both switches |
 
 ## Global Constraints
 
@@ -84,14 +87,14 @@ Every icon-only `<button>` uses `<Button variant="icon">`. The variant is one 40
 
 **Files:** `pages/BookmarkPage.tsx` (674 lines; split the action bar and summary section out first), `components/ListenControls.tsx`, a new `components/MoreMenu.tsx`, and the e2e specs `summary`, `translation`, `chat`.
 
-**Needs a decision before coding:** whether to merge the summary-language toggle (`BookmarkPage.tsx:602`, Show Japanese/English) with the audio-language chips (`ListenControls.tsx:55-66`, EN/JA). The page proposes one switch, which changes behavior: today you can read Japanese and listen in English. Ask t16 at the start of step 3.
+**Decided (t16, 2026-12-28): merge** the summary-language toggle and the audio-language chips into one switch, as the page proposes. Trade-off: reading and listening can no longer differ in language, and switching during playback leaves the current audio playing.
 
-- [ ] **Refactor first, no behavior change:** extract `SummaryActions` and `SummarySection` from `BookmarkPage.tsx` so that no file is over ~400 lines. The existing tests stay green.
-- [ ] **Action bar.** Failing test: `the summary view has Listen as its only filled button, then the language switch, Mark as read and More`. Listen becomes the one primary button. `ReadToggleButton variant="labeled"` stays.
-- [ ] **More menu.** Failing tests: `More opens a menu with Regenerate and Delete`; `Escape closes it and returns focus to More`; `Delete still asks to confirm`. `MoreMenu({ items: { label: string; onSelect(): void; disabled?: boolean }[] })`, using `role="menu"` and arrow-key navigation.
-- [ ] **Open the original article.** The hostname link stays visible in the header. It is the only open-in-new-tab path after step 2.
-- [ ] **Ask inline with a visible label.** Failing test: `the question field has a visible label`, in `ArticleChat.test.tsx`.
-- [ ] Screenshots of the summary view, desktop and phone, with and without a summary. Run all checks.
+- [x] **Refactor first, no behavior change:** `SummaryBody` and `summaryState` came out first; `SummaryActions`, `SummarySection`, `BookmarkHeader`, `bookmarkSync` and `useBookmarkDelete` followed. `BookmarkPage.tsx` is 394 lines.
+- [x] **Action bar.** Failing test: `the summary view has Listen as its only filled button, then the language switch, Mark as read and More`. Listen becomes the one primary button. `ReadToggleButton variant="labeled"` stays.
+- [x] **More menu.** Failing tests: `More opens a menu with Regenerate and Delete`; `Escape closes it and returns focus to More`; `Delete still asks to confirm`. `MoreMenu({ items: { label: string; onSelect(): void; disabled?: boolean }[] })`, using `role="menu"` and arrow-key navigation.
+- [x] **Open the original article.** The hostname link stays visible in the header. It is the only open-in-new-tab path after step 2.
+- [x] **Ask inline with a visible label.** Failing test: `the question field has a visible label`, in `ArticleChat.test.tsx`.
+- [x] Screenshots of the summary view, desktop and phone, with and without a summary. Run all checks.
 
 ## Step 4 (PR 4): desktop two-pane
 

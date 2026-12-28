@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
@@ -18,6 +18,7 @@ const MAX_HISTORY_BYTES = 70_000
 
 export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const questionId = useId()
   const [question, setQuestion] = useState('')
   const [isAsking, setIsAsking] = useState(false)
   const [askFailed, setAskFailed] = useState(false)
@@ -58,7 +59,9 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
 
   return (
     <div className="mt-10">
-      <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">Ask a question</h2>
+      <h2 className="mt-0 mb-3 text-base font-semibold text-gray-900">
+        <label htmlFor={questionId}>Ask about this article</label>
+      </h2>
 
       {messages.length > 0 && (
         <ul
@@ -122,7 +125,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
 
       <form onSubmit={handleSubmit} className="flex items-start gap-2">
         <textarea
-          aria-label="Ask a question"
+          id={questionId}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           onKeyDown={submitOnModifierEnter}
@@ -133,11 +136,7 @@ export default function ArticleChat({ bookmarkId }: { bookmarkId: string }) {
           disabled={isFull || askFailed}
           className="min-w-0 flex-1 resize-y rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-800 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700 disabled:bg-gray-50 disabled:cursor-not-allowed"
         />
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={isAsking || isFull || askFailed || !question.trim()}
-        >
+        <Button type="submit" disabled={isAsking || isFull || askFailed || !question.trim()}>
           <FontAwesomeIcon
             icon={isAsking ? faSpinner : faPaperPlane}
             spin={isAsking}

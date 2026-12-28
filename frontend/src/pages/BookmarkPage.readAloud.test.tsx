@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
@@ -102,14 +102,35 @@ describe('BookmarkPage read-aloud', () => {
       ],
       0
     )
-    expect(screen.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'JA' })).toBeDisabled()
+    expect(screen.queryByRole('radiogroup', { name: 'Summary language' })).not.toBeInTheDocument()
   })
 
-  it('offers Japanese when a translation is stored', async () => {
+  it('puts Listen, the language switch, Mark as read and More in one action bar', async () => {
     renderPage({ ...english, summaryTranslation: '日本語の要約です。' })
-    fireEvent.click(await screen.findByRole('button', { name: 'JA' }))
-    expect(screen.getByRole('button', { name: 'JA' })).toHaveAttribute('aria-pressed', 'true')
+    const bar = await screen.findByRole('group', { name: 'Summary actions' })
+
+    expect([...bar.querySelectorAll('button')].map((control) => control.textContent)).toEqual([
+      'Listen',
+      'English',
+      '日本語',
+      'Mark as read',
+      '',
+    ])
+    expect(within(bar).getByRole('button', { name: 'More actions' })).toHaveAttribute(
+      'aria-haspopup',
+      'menu'
+    )
+  })
+
+  it('switches the shown summary and the Listen language together', async () => {
+    renderPage({ ...english, summaryTranslation: '日本語の要約です。' })
+    const japanese = await screen.findByRole('radio', { name: '日本語' })
+    expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+
+    fireEvent.click(japanese)
+
+    expect(screen.getByText('日本語の要約です。')).toBeInTheDocument()
+    expect(screen.queryByText('An English summary of the article.')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Listen' }))
     expect(vi.mocked(player.playQueue).mock.calls[0][0][0]).toMatchObject({
       lang: 'ja',
@@ -117,11 +138,20 @@ describe('BookmarkPage read-aloud', () => {
     })
   })
 
-  it('reads a Japanese summary in Japanese only', async () => {
+  it('keeps the switch when read-aloud is off, because it still picks the shown language', async () => {
+    renderPage({ ...english, summaryTranslation: '日本語の要約です。' }, false)
+    fireEvent.click(await screen.findByRole('radio', { name: '日本語' }))
+
+    expect(screen.queryByRole('button', { name: 'Listen' })).not.toBeInTheDocument()
+    expect(screen.getByText('日本語の要約です。')).toBeInTheDocument()
+  })
+
+  it('reads a Japanese summary in Japanese, with no switch', async () => {
     renderPage({ ...english, summary: 'SQLite の WAL モードについての要約です。' })
-    await screen.findByRole('button', { name: 'Listen' })
-    expect(screen.getByRole('button', { name: 'JA' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'EN' })).toBeDisabled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Listen' }))
+
+    expect(vi.mocked(player.playQueue).mock.calls[0][0][0]).toMatchObject({ lang: 'ja' })
+    expect(screen.queryByRole('radiogroup', { name: 'Summary language' })).not.toBeInTheDocument()
   })
 
   it('pauses the item it is already playing', async () => {
@@ -140,6 +170,28 @@ describe('BookmarkPage read-aloud', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pause' }))
     expect(player.toggle).toHaveBeenCalled()
     expect(player.playQueue).not.toHaveBeenCalled()
+  })
+
+  it('leaves the current audio playing when the language is switched', async () => {
+    player = {
+      ...player,
+      status: 'playing',
+      current: {
+        id: 'b1',
+        title: 'From cron to a queue',
+        host: 'blog.example.com',
+        lang: 'en',
+        rev: sourceRevision('An English summary of the article.'),
+      },
+    }
+    renderPage({ ...english, summaryTranslation: '日本語の要約です。' })
+    await screen.findByRole('button', { name: 'Pause' })
+
+    fireEvent.click(screen.getByRole('radio', { name: '日本語' }))
+
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument()
+    expect(player.toggle).not.toHaveBeenCalled()
+    expect(player.stop).not.toHaveBeenCalled()
   })
 
   it('plays the regenerated summary instead of resuming the old audio', async () => {

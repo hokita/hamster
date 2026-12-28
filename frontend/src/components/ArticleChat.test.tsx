@@ -9,7 +9,7 @@ import ArticleChat from './ArticleChat'
 import { api } from '../api'
 
 function ask(question: string) {
-  fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Ask about this article' }), {
     target: { value: question },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
@@ -20,11 +20,16 @@ beforeEach(() => {
 })
 
 describe('ArticleChat', () => {
+  it('labels the question field with visible text', () => {
+    render(<ArticleChat bookmarkId="b1" />)
+
+    expect(screen.getByText('Ask about this article', { selector: 'label' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeInTheDocument()
+  })
+
   it('renders a question box with an Ask button', () => {
     render(<ArticleChat bookmarkId="1" />)
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument()
     expect(screen.queryByText('Ask about this article or any other topic.')).not.toBeInTheDocument()
   })
@@ -35,7 +40,7 @@ describe('ArticleChat', () => {
   ])('sends the question on %s+Enter', async (_name, modifier) => {
     vi.mocked(api.askQuestion).mockResolvedValue({ answer: 'An answer.' })
     render(<ArticleChat bookmarkId="1" />)
-    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    const box = screen.getByRole('textbox', { name: 'Ask about this article' })
     fireEvent.change(box, { target: { value: 'Why?' } })
 
     fireEvent.keyDown(box, { key: 'Enter', ...modifier })
@@ -46,7 +51,7 @@ describe('ArticleChat', () => {
 
   it('keeps plain Enter as a new line instead of sending', () => {
     render(<ArticleChat bookmarkId="1" />)
-    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    const box = screen.getByRole('textbox', { name: 'Ask about this article' })
     fireEvent.change(box, { target: { value: 'Why?' } })
 
     fireEvent.keyDown(box, { key: 'Enter' })
@@ -56,7 +61,7 @@ describe('ArticleChat', () => {
 
   it('does not send on Ctrl+Enter while an IME is composing', () => {
     render(<ArticleChat bookmarkId="1" />)
-    const box = screen.getByRole('textbox', { name: 'Ask a question' })
+    const box = screen.getByRole('textbox', { name: 'Ask about this article' })
     fireEvent.change(box, { target: { value: 'なぜ' } })
 
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, isComposing: true })
@@ -66,7 +71,7 @@ describe('ArticleChat', () => {
 
   it('announces the send shortcut to assistive technology', () => {
     render(<ArticleChat bookmarkId="1" />)
-    expect(screen.getByRole('textbox', { name: 'Ask a question' })).toHaveAttribute(
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toHaveAttribute(
       'aria-keyshortcuts',
       'Control+Enter Meta+Enter'
     )
@@ -75,7 +80,7 @@ describe('ArticleChat', () => {
   it('disables Ask while the question box is empty', () => {
     render(<ArticleChat bookmarkId="1" />)
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask about this article' }), {
       target: { value: 'Why?' },
     })
     expect(screen.getByRole('button', { name: 'Ask' })).toBeEnabled()
@@ -100,9 +105,7 @@ describe('ArticleChat', () => {
 
     ask('A question?')
 
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toHaveValue('')
     await screen.findByText('An answer.')
   })
 
@@ -133,7 +136,7 @@ describe('ArticleChat', () => {
     render(<ArticleChat bookmarkId="1" />)
 
     ask('A question?')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Ask a question' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask about this article' }), {
       target: { value: 'Another?' },
     })
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
@@ -161,9 +164,7 @@ describe('ArticleChat', () => {
     ask('A question?')
     await screen.findByText("Couldn't answer that question.")
 
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })
 
@@ -177,16 +178,15 @@ describe('ArticleChat', () => {
 
     expect(screen.queryByText('A question?')).not.toBeInTheDocument()
     expect(screen.queryByText("Couldn't answer that question.")).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toBeEnabled()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeEnabled()
   })
 
   it('caps the question length at the backend limit, so a long paste cannot wedge the chat', () => {
     render(<ArticleChat bookmarkId="1" />)
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toHaveAttribute('maxLength', '4000')
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toHaveAttribute(
+      'maxLength',
+      '4000'
+    )
   })
 
   it('closes the form before the conversation outgrows the backend body limit', async () => {
@@ -196,9 +196,7 @@ describe('ArticleChat', () => {
     ask('A question?')
 
     expect(await screen.findByText(/conversation is full/i)).toBeInTheDocument()
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeDisabled()
   })
 
   it('stops accepting questions once the conversation reaches the backend cap', async () => {
@@ -212,9 +210,7 @@ describe('ArticleChat', () => {
       await screen.findByText(`Answer ${i}.`)
     }
 
-    expect(
-      screen.getByRole('textbox', { name: 'Ask a question' })
-    ).toBeDisabled()
+    expect(screen.getByRole('textbox', { name: 'Ask about this article' })).toBeDisabled()
     expect(screen.getByText(/conversation is full/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })

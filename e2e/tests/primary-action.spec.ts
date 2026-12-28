@@ -32,7 +32,7 @@ test.describe('one primary action per view', () => {
     expect(await background('Pause')).toBe(await background('Add bookmark'))
   })
 
-  test('the bookmark page fills only Ask', async ({ page }) => {
+  test('the bookmark page fills only Listen, also with a question typed', async ({ page }) => {
     const id = await seedBookmark({
       url: 'https://first.example.com/',
       title: 'First article',
@@ -40,9 +40,9 @@ test.describe('one primary action per view', () => {
     })
     await signIn(page)
     await page.goto(`/bookmarks/${id}`)
-    await page.getByLabel('Ask a question').fill('Why?')
+    await page.getByLabel('Ask about this article').fill('Why?')
 
-    expect(await enabledFilledButtons(page.locator('body'))).toEqual(['Ask'])
+    expect(await enabledFilledButtons(page.locator('body'))).toEqual(['Listen'])
   })
 
   test('a bookmark without a summary fills only Generate summary', async ({ page }) => {

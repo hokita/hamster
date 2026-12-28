@@ -1,62 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
-import Markdown from 'react-markdown'
-import type { Components } from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { useParams, Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-  faArrowLeft,
-  faArrowUpRightFromSquare,
-  faLanguage,
-  faRotate,
-  faSpinner,
-  faTriangleExclamation,
-  faWandMagicSparkles,
-} from '@fortawesome/free-solid-svg-icons'
+import { faArrowLeft, faSpinner, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api'
-import type { ApiError, Bookmark, VideoSummaryState } from '../api'
-import {
-  GENERIC_SUMMARY_FAILURE_MESSAGE,
-  VIDEO_SUMMARY_RUNNING_MESSAGE,
-  videoSummaryMessage,
-} from '../videoSummaryMessages'
-import { formatRelativeTime } from '../relativeTime'
+import type { Bookmark, SpeechLang } from '../api'
+import { VIDEO_RUNNING_STALE_MS, errorCode, isFreshRunning, pollAdvance } from './bookmarkSync'
+import { describeEmptyState, describeRegenerateState } from './summaryState'
+import { useBookmarkDelete } from './useBookmarkDelete'
 import { textLanguage } from '../textLanguage'
 import { describeBookmark } from '../bookmarkLabel'
-import DeleteBookmarkButton from '../components/DeleteBookmarkButton'
-import ReadToggleButton from '../components/ReadToggleButton'
+import DeleteConfirmation from '../components/DeleteConfirmation'
 import ArticleChat from '../components/ArticleChat'
-import ListenControls from '../components/ListenControls'
+import SummaryActions from '../components/SummaryActions'
+import BookmarkHeader from '../components/BookmarkHeader'
+import SummarySection from '../components/SummarySection'
 import BookmarkLoadError from '../components/BookmarkLoadError'
 import { loadErrorOf } from '../loadError'
 import type { LoadError } from '../loadError'
 import { useOptionalPlayer } from '../player/usePlayer'
-import Button from '../components/Button'
 
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 45
 const MAX_VIDEO_POLL_ATTEMPTS = 300
-const VIDEO_RUNNING_STALE_MS = 660_000
-
-function isFreshRunning(state: VideoSummaryState | undefined, now: number): boolean {
-  return state?.status === 'running' && now - Date.parse(state.updatedAt) < VIDEO_RUNNING_STALE_MS
-}
-
-function sameVideoState(a?: VideoSummaryState, b?: VideoSummaryState): boolean {
-  if (!a || !b) return !a && !b
-  return a.status === b.status && a.code === b.code && a.updatedAt === b.updatedAt
-}
-
-function errorCode(error: unknown): string | undefined {
-  const code = (error as Partial<ApiError> | null)?.code
-  return typeof code === 'string' ? code : undefined
-}
-
-function sameLabels(a?: string[], b?: string[]): boolean {
-  if (!a || !b) return !a && !b
-  return a.length === b.length && a.every((label, index) => label === b[index])
-}
 
 interface PendingRead {
   token: number
@@ -64,93 +29,9 @@ interface PendingRead {
   settledAtFetchId: number | null
 }
 
-function hostnameOf(url: string): string | null {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return null
-  }
-}
-
-const DISALLOWED_ELEMENTS = ['a']
-
-function SummaryImageText({ alt }: { alt?: string }) {
-  return <>{alt}</>
-}
-
-const LEGACY_BULLET = /^([ \t]*)・[ \t]*(?=\S)/gm
-
-function normalizeLegacyBullets(summary: string): string {
-  return summary.replace(LEGACY_BULLET, '$1- ')
-}
-
-function SummaryHeading({ children }: { children?: ReactNode }) {
-  return <h3 className="m-0 mt-2 text-base font-semibold text-gray-900">{children}</h3>
-}
-
-const SUMMARY_COMPONENTS: Components = {
-  p: ({ children }) => <p className="m-0">{children}</p>,
-  h1: SummaryHeading,
-  h2: SummaryHeading,
-  h3: SummaryHeading,
-  h4: SummaryHeading,
-  h5: SummaryHeading,
-  h6: SummaryHeading,
-  ul: ({ children }) => <ul className="m-0 flex flex-col gap-1.5 list-disc pl-5">{children}</ul>,
-  ol: ({ children }) => <ol className="m-0 flex flex-col gap-1.5 list-decimal pl-5">{children}</ol>,
-  li: ({ children }) => <li className="pl-1">{children}</li>,
-  strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
-  em: ({ children }) => <em className="italic">{children}</em>,
-  code: ({ children }) => (
-    <code className="rounded-md bg-gray-100 px-1 py-0.5 text-[0.9em] text-gray-800">
-      {children}
-    </code>
-  ),
-  pre: ({ children }) => (
-    <pre className="m-0 overflow-x-auto rounded-md bg-gray-100 p-3 text-sm text-gray-800">
-      {children}
-    </pre>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote className="m-0 border-l-2 border-gray-200 pl-3 text-gray-600">
-      {children}
-    </blockquote>
-  ),
-  hr: () => <hr className="m-0 border-gray-200" />,
-  img: SummaryImageText,
-  table: ({ children }) => (
-    <div className="overflow-x-auto">
-      <table className="m-0 w-full border-collapse text-sm">{children}</table>
-    </div>
-  ),
-  th: ({ children }) => (
-    <th className="border-b border-gray-300 px-2 py-1.5 text-left font-semibold text-gray-900">
-      {children}
-    </th>
-  ),
-  td: ({ children }) => (
-    <td className="border-b border-gray-200 px-2 py-1.5 align-top">{children}</td>
-  ),
-}
-
-function SummaryBody({ summary }: { summary: string }) {
-  return (
-    <div lang={textLanguage(summary)} className="flex flex-col gap-3 text-gray-700 leading-relaxed">
-      <Markdown
-        components={SUMMARY_COMPONENTS}
-        remarkPlugins={[remarkGfm]}
-        disallowedElements={DISALLOWED_ELEMENTS}
-        unwrapDisallowed
-      >
-        {normalizeLegacyBullets(summary)}
-      </Markdown>
-    </div>
-  )
-}
-
 export default function BookmarkPage() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const deletion = useBookmarkDelete(id)
   const [bookmark, setBookmark] = useState<Bookmark | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<LoadError | null>(null)
@@ -159,8 +40,6 @@ export default function BookmarkPage() {
   const [generateFailed, setGenerateFailed] = useState(false)
   const [generateFailureCode, setGenerateFailureCode] = useState<string | undefined>(undefined)
   const [now, setNow] = useState(() => Date.now())
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
   const [isTogglingRead, setIsTogglingRead] = useState(false)
   const [readToggleFailed, setReadToggleFailed] = useState(false)
   const [japaneseShownFor, setJapaneseShownFor] = useState<string | null>(null)
@@ -179,8 +58,6 @@ export default function BookmarkPage() {
     setGenerateFailureCode(undefined)
     setIsGenerating(false)
     setSupersededSummary(null)
-    setIsDeleting(false)
-    setDeleteFailed(false)
     setIsTogglingRead(false)
     setReadToggleFailed(false)
     setJapaneseShownFor(null)
@@ -294,26 +171,12 @@ export default function BookmarkPage() {
         .then((result) => {
           if (cancelled || id !== latestId.current) return
           const reconciled = adopt(result, fid)
-          const summaryAdvanced = Boolean(
-            reconciled.summary &&
-            reconciled.summary !== supersededSummary &&
-            reconciled.summary !== bookmark.summary
+          const { summaryAdvanced, labelsAdvanced, anyAdvanced } = pollAdvance(
+            reconciled,
+            bookmark,
+            supersededSummary
           )
-          const labelsAdvanced = !sameLabels(reconciled.labels, bookmark.labels)
-          const readAdvanced = reconciled.isRead !== bookmark.isRead
-          const stateAdvanced = !sameVideoState(
-            reconciled.videoSummaryState,
-            bookmark.videoSummaryState
-          )
-          const translationAdvanced = reconciled.summaryTranslation !== bookmark.summaryTranslation
-          if (
-            !summaryAdvanced &&
-            !labelsAdvanced &&
-            !readAdvanced &&
-            !stateAdvanced &&
-            !translationAdvanced
-          )
-            return
+          if (!anyAdvanced) return
           setBookmark(reconciled)
           if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
           if (summaryAdvanced || (labelsAdvanced && reconciled.labels)) {
@@ -418,22 +281,6 @@ export default function BookmarkPage() {
     }
   }
 
-  async function handleDelete() {
-    if (!id) return
-    const requestedId = id
-    setIsDeleting(true)
-    setDeleteFailed(false)
-    try {
-      await api.deleteBookmark(requestedId)
-      if (requestedId !== latestId.current) return
-      navigate('/', { replace: true })
-    } catch {
-      if (requestedId !== latestId.current) return
-      setDeleteFailed(true)
-      setIsDeleting(false)
-    }
-  }
-
   if (isLoading) {
     return (
       <div
@@ -450,83 +297,37 @@ export default function BookmarkPage() {
     return <BookmarkLoadError error={loadError ?? 'failed'} onRetry={retryLoad} />
   }
 
-  const hostname = hostnameOf(bookmark.url)
-
   const storedTranslation = bookmark.summaryTranslation ?? null
   const showingTranslation =
     storedTranslation !== null && japaneseShownFor !== null && japaneseShownFor === bookmark.summary
 
-  function describeEmptyState(): {
-    message: string
-    failed: boolean
-    running: boolean
-    offersButton: boolean
-  } {
-    const failed = (code: string | undefined) => ({
-      message: videoSummaryMessage(code),
-      failed: true,
-      running: false,
-      offersButton: code !== 'video_too_long',
-    })
-    if (isGenerating) {
-      return { message: 'No summary yet.', failed: false, running: false, offersButton: true }
-    }
-    if (generateFailed && generateFailureCode !== undefined) return failed(generateFailureCode)
-    if (videoState && !videoRunning) return failed(videoState.code)
-    if (videoRunning) {
-      return {
-        message: VIDEO_SUMMARY_RUNNING_MESSAGE,
-        failed: false,
-        running: true,
-        offersButton: true,
-      }
-    }
-    if (generateFailed) return failed(undefined)
-    return { message: 'No summary yet.', failed: false, running: false, offersButton: true }
+  const summaryFacts = {
+    isGenerating,
+    generateFailed,
+    generateFailureCode,
+    videoState,
+    videoRunning,
   }
-  const emptyState = describeEmptyState()
+  const emptyState = describeEmptyState(summaryFacts)
 
-  function describeRegenerateState(): {
-    message: string
-    failed: boolean
-    running: boolean
-    offersButton: boolean
-  } | null {
-    const failed = (code: string | undefined) =>
-      code !== undefined && videoSummaryMessage(code) !== GENERIC_SUMMARY_FAILURE_MESSAGE
-        ? {
-            message: `${videoSummaryMessage(code)} The summary above is unchanged.`,
-            failed: true,
-            running: false,
-            offersButton: code !== 'video_too_long',
-          }
-        : {
-            message: "Couldn't regenerate the summary — the one above is unchanged.",
-            failed: true,
-            running: false,
-            offersButton: true,
-          }
-    if (isGenerating) return null
-    if (
-      generateFailed &&
-      generateFailureCode !== undefined &&
-      videoSummaryMessage(generateFailureCode) !== GENERIC_SUMMARY_FAILURE_MESSAGE
-    ) {
-      return failed(generateFailureCode)
-    }
-    if (videoRunning) {
-      return {
-        message: VIDEO_SUMMARY_RUNNING_MESSAGE,
-        failed: false,
-        running: true,
-        offersButton: true,
-      }
-    }
-    if (videoState) return failed(videoState.code)
-    if (generateFailed) return failed(undefined)
-    return null
-  }
-  const regenerateState = describeRegenerateState()
+  const regenerateState = describeRegenerateState(summaryFacts)
+
+  const summaryLang: SpeechLang = bookmark.summary ? textLanguage(bookmark.summary) : 'en'
+  const lang: SpeechLang = showingTranslation ? 'ja' : summaryLang
+  const offersLanguageSwitch = storedTranslation !== null && summaryLang === 'en'
+  const offersRegenerate = Boolean(bookmark.summary) && (regenerateState?.offersButton ?? true)
+  const menuItems = [
+    ...(offersRegenerate
+      ? [
+          {
+            label: isGenerating ? 'Regenerating…' : 'Regenerate',
+            onSelect: () => void handleGenerate(),
+            disabled: isGenerating || Boolean(regenerateState?.running),
+          },
+        ]
+      : []),
+    { label: 'Delete', onSelect: deletion.askToConfirm },
+  ]
 
   return (
     <div className="max-w-2xl mx-auto px-4 pt-6 pb-10">
@@ -538,135 +339,56 @@ export default function BookmarkPage() {
         Back to bookmarks
       </Link>
 
-      <h1 className="mt-4 mb-1 text-2xl font-bold text-gray-900">{bookmark.title}</h1>
-      <ListenControls key={`listen-${bookmark.id}`} bookmark={bookmark} />
-      <p className="m-0 text-sm text-gray-500">
-        <a
-          href={bookmark.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 hover:text-gray-700"
-        >
-          {hostname ?? bookmark.url}
-          <FontAwesomeIcon icon={faArrowUpRightFromSquare} size="xs" aria-hidden="true" />
-        </a>
-        {' · '}
-        {formatRelativeTime(bookmark.createdAt)}
-      </p>
+      <BookmarkHeader bookmark={bookmark} />
 
-      {bookmark.labels && bookmark.labels.length > 0 && (
-        <div data-testid="bookmark-labels" className="mt-3 flex flex-wrap gap-1.5">
-          {bookmark.labels.map((label) => (
-            <span
-              key={label}
-              className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs text-gray-600"
-            >
-              {label}
-            </span>
-          ))}
+      <SummaryActions
+        bookmark={bookmark}
+        lang={lang}
+        onLangChange={
+          offersLanguageSwitch
+            ? (next) => setJapaneseShownFor(next === 'ja' ? (bookmark.summary ?? null) : null)
+            : undefined
+        }
+        isSwitchDisabled={isGenerating}
+        isTogglingRead={isTogglingRead}
+        onToggleRead={handleToggleRead}
+        menuItems={menuItems}
+      />
+      {readToggleFailed && (
+        <p className="m-0 mt-2 flex items-center gap-2 text-sm text-red-700">
+          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+          Couldn&apos;t save the read state.
+        </p>
+      )}
+      {deletion.deleteFailed && (
+        <p className="m-0 mt-2 flex items-center gap-2 text-sm text-red-700">
+          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+          Couldn&apos;t delete this bookmark.
+        </p>
+      )}
+      {(deletion.isConfirming || deletion.isDeleting) && (
+        <div className="mt-3">
+          <DeleteConfirmation
+            label={describeBookmark(bookmark)}
+            isDeleting={deletion.isDeleting}
+            onConfirm={() => void deletion.confirm()}
+            onCancel={deletion.cancel}
+          />
         </div>
       )}
 
-      <h2 className="mt-8 mb-3 text-base font-semibold text-gray-900">Summary</h2>
+      <h2 className="sr-only">Summary</h2>
 
-      {bookmark.summary ? (
-        <div className="flex flex-col items-start gap-4">
-          <div
-            aria-busy={isGenerating}
-            className={`transition-opacity ${isGenerating ? 'opacity-50' : ''}`}
-          >
-            <SummaryBody
-              summary={
-                showingTranslation && storedTranslation ? storedTranslation : bookmark.summary
-              }
-            />
-          </div>
-          {regenerateState?.failed && (
-            <p className="m-0 flex items-center gap-2 text-sm text-red-700">
-              <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-              {regenerateState.message}
-            </p>
-          )}
-          {regenerateState?.running && (
-            <p className="m-0 text-sm text-gray-500">{regenerateState.message}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {storedTranslation !== null && (
-              <Button
-                onClick={() =>
-                  setJapaneseShownFor(showingTranslation ? null : (bookmark.summary ?? null))
-                }
-                disabled={isGenerating}
-              >
-                <FontAwesomeIcon icon={faLanguage} aria-hidden="true" />
-                {showingTranslation ? 'Show English' : 'Show Japanese'}
-              </Button>
-            )}
-            {(regenerateState?.offersButton ?? true) && (
-              <Button
-                onClick={handleGenerate}
-                disabled={isGenerating || Boolean(regenerateState?.running)}
-              >
-                <FontAwesomeIcon
-                  icon={isGenerating ? faSpinner : faRotate}
-                  spin={isGenerating}
-                  aria-hidden="true"
-                />
-                {isGenerating ? 'Regenerating…' : 'Regenerate'}
-              </Button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col items-start gap-3">
-          <p className="m-0 text-gray-500">{emptyState.message}</p>
-          {emptyState.offersButton && (
-            <Button
-              variant="primary"
-              onClick={handleGenerate}
-              disabled={isGenerating || emptyState.running}
-            >
-              <FontAwesomeIcon
-                icon={isGenerating ? faSpinner : faWandMagicSparkles}
-                spin={isGenerating}
-                aria-hidden="true"
-              />
-              {isGenerating ? 'Generating…' : emptyState.failed ? 'Try again' : 'Generate summary'}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-col items-start gap-2">
-        <ReadToggleButton
-          label={describeBookmark(bookmark)}
-          isRead={bookmark.isRead}
-          isPending={isTogglingRead}
-          onToggle={handleToggleRead}
-        />
-        {readToggleFailed && (
-          <p className="m-0 flex items-center gap-2 text-sm text-red-700">
-            <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-            Couldn&apos;t save the read state.
-          </p>
-        )}
-      </div>
+      <SummarySection
+        summary={bookmark.summary}
+        shownText={showingTranslation && storedTranslation ? storedTranslation : bookmark.summary}
+        isGenerating={isGenerating}
+        regenerateState={regenerateState}
+        emptyState={emptyState}
+        onGenerate={handleGenerate}
+      />
 
       <ArticleChat key={bookmark.id} bookmarkId={bookmark.id} />
-
-      <div className="mt-10 flex flex-col items-start gap-3 border-t border-gray-200 pt-4">
-        {deleteFailed && (
-          <p className="m-0 flex items-center gap-2 text-sm text-red-700">
-            <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-            Couldn&apos;t delete this bookmark.
-          </p>
-        )}
-        <DeleteBookmarkButton
-          label={describeBookmark(bookmark)}
-          isDeleting={isDeleting}
-          onDelete={handleDelete}
-        />
-      </div>
     </div>
   )
 }

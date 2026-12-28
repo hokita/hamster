@@ -47,9 +47,9 @@ this feature carry no stored flag and read as unread.
 
 ## Deleting
 
-Each bookmark's own page has a **Delete** button at the bottom. Deleting is permanent — there is no
-trash and no undo — so it asks for confirmation first, inline next to the button, and then returns
-to the list.
+Each bookmark's own page has **Delete** in its **More actions** (⋯) menu. Deleting is permanent —
+there is no trash and no undo — so it asks for confirmation first, inline under the action bar
+(focus starts on **Cancel**), and then returns to the list.
 
 `DELETE /api/bookmarks/:id` is idempotent: it answers `204` whether or not the bookmark was still
 there, so a second delete (a stale list row, a retried request) is not an error. A summary
@@ -78,8 +78,8 @@ in the prompt asks for a URL. English and Japanese articles are summarized in th
 language, headings included; anything else is summarized in English. Summaries saved before
 this feature are plain text, which renders as it always did. Generation runs automatically
 just after a bookmark is saved; if it fails — or if the bookmark predates this feature — the page
-offers a **Generate summary** button. Once a summary exists, a **Regenerate** button under
-it runs a fresh generation; if that fails, the existing summary is left as it was.
+offers a **Generate summary** button. Once a summary exists, **Regenerate** in the **More actions**
+(⋯) menu runs a fresh generation; if that fails, the existing summary is left as it was.
 
 Summarization needs `GEMINI_API_KEY`. Without it the app works normally and every
 bookmark page simply shows its empty state.
@@ -108,10 +108,13 @@ nothing is condensed on the way across. The translation is stored beside the sum
 nothing to show. YouTube video summaries are translated the same way. A summary that is already
 Japanese is not translated.
 
-The bookmark page still opens in English. When a translation is stored, a **Show Japanese** button
-sits beside **Regenerate**, and it switches between the two instantly — **Show English** goes back.
-There is no button to ask for a translation: while one is being made the page simply has no toggle
-yet, and a page that watched its summary being generated picks the translation up once it lands.
+The bookmark page still opens in English. When a translation is stored, an **English / 日本語**
+switch sits in the action bar beside **Listen**. It changes the shown summary instantly, and
+**Listen** reads the language that is shown, so reading and listening are always in the same
+language. Switching while audio plays leaves that audio playing; **Listen** then starts the other
+language. There is no button to ask for a translation: while one is being made the page simply has
+no switch yet, and a page that watched its summary being generated picks the translation up once it
+lands.
 
 The stored translation always belongs to the summary beside it. Writing a summary clears the old
 translation, and a translation is saved only if the summary it was made from is still the one
@@ -119,12 +122,12 @@ stored, so **Regenerate** never leaves a stale Japanese version behind — it ma
 translation of the new summary instead.
 
 A translation that fails is tried once more; if that fails too, nothing is stored and the page
-shows no toggle. **Regenerate** is the way to try again. Bookmarks summarized before this feature
+shows no switch. **Regenerate** is the way to try again. Bookmarks summarized before this feature
 have no translation either; regenerating an English one gives it one (and a fresh summary).
 
 ## Asking questions
 
-Each bookmark's page has an "Ask a question" box under the summary. You can ask about the
+Each bookmark's page has an "Ask about this article" box under the summary. You can ask about the
 article or any other topic. The same Gemini model uses the fetched article as context for
 article questions and general knowledge for questions beyond it, distinguishing article content
 from additional explanations. Answers use the question's language when that is English or
@@ -141,7 +144,7 @@ the failure state.
 
 Unread summaries can be listened to. **Play unread (n)** beside the filter plays every unread
 bookmark that has a summary, newest first; the ▶ on a row starts the queue there, and **Listen** on
-a bookmark's page reads that one summary in English or Japanese (Japanese uses the stored
+a bookmark's page reads that one summary in the language the page shows (Japanese uses the stored
 translation of an English summary). The player stays at the bottom of the screen across pages and
 keeps going with the phone locked, with play/pause, ±15/30 s, next and speed on the lock screen. When
 an item ends it is marked read, and the next one starts.

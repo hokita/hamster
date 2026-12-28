@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { forwardRef, type ButtonHTMLAttributes } from 'react'
 
 type TextVariant = 'primary' | 'secondary' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
@@ -33,19 +33,19 @@ interface IconButtonProps extends NativeProps {
 
 type ButtonProps = TextButtonProps | IconButtonProps
 
-export default function Button({
-  variant = 'secondary',
-  size = 'lg',
-  type = 'button',
-  className = '',
-  ...props
-}: ButtonProps) {
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = 'secondary', size = 'lg', type = 'button', className = '', ...props },
+  ref
+) {
   const sizing = variant === 'icon' ? ICON_SIZE : SIZES[size]
   return (
     <button
+      ref={ref}
       type={type}
       className={`inline-flex items-center justify-center rounded-md font-medium cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${sizing} ${className}`}
       {...props}
     />
   )
-}
+})
+
+export default Button
