@@ -36,6 +36,31 @@ function renderPage() {
   )
 }
 
+function openMore() {
+  if (!screen.queryByRole('menu')) {
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  }
+}
+
+function moreItem(name: string | RegExp) {
+  openMore()
+  return screen.getByRole('menuitem', { name })
+}
+
+function moreItemOrNull(name: string | RegExp) {
+  openMore()
+  return screen.queryByRole('menuitem', { name })
+}
+
+function chooseFromMore(name: string | RegExp) {
+  fireEvent.click(moreItem(name))
+}
+
+async function chooseFromMoreOnceLoaded(name: string | RegExp) {
+  await screen.findByRole('button', { name: 'More actions' })
+  chooseFromMore(name)
+}
+
 describe('BookmarkPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -158,7 +183,7 @@ describe('BookmarkPage', () => {
     vi.mocked(api.getBookmark).mockResolvedValue({ ...bookmark, summary: 'First take.' })
     vi.mocked(api.generateSummary).mockResolvedValue({ summary: 'Second take.' })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
+    await chooseFromMoreOnceLoaded('Regenerate')
     expect(api.generateSummary).toHaveBeenCalledWith('1')
     expect(await screen.findByText('Second take.')).toBeInTheDocument()
     expect(screen.queryByText('First take.')).not.toBeInTheDocument()
@@ -168,8 +193,8 @@ describe('BookmarkPage', () => {
     vi.mocked(api.getBookmark).mockResolvedValue({ ...bookmark, summary: 'First take.' })
     vi.mocked(api.generateSummary).mockReturnValue(new Promise(() => {}))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Regenerating/ })).toBeDisabled())
+    await chooseFromMoreOnceLoaded('Regenerate')
+    await waitFor(() => expect(moreItem(/Regenerating/)).toBeDisabled())
     expect(screen.getByText('First take.')).toBeInTheDocument()
   })
 
@@ -177,10 +202,10 @@ describe('BookmarkPage', () => {
     vi.mocked(api.getBookmark).mockResolvedValue({ ...bookmark, summary: 'First take.' })
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
+    await chooseFromMoreOnceLoaded('Regenerate')
     expect(await screen.findByText(/Couldn't regenerate the summary/)).toBeInTheDocument()
     expect(screen.getByText('First take.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+    expect(moreItem('Regenerate')).toBeEnabled()
   })
 
   it('adopts a summary the failed request had already persisted', async () => {
@@ -189,7 +214,7 @@ describe('BookmarkPage', () => {
       .mockResolvedValueOnce({ ...bookmark, summary: 'Written before the connection dropped.' })
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
+    await chooseFromMoreOnceLoaded('Regenerate')
     expect(await screen.findByText('Written before the connection dropped.')).toBeInTheDocument()
     expect(screen.queryByText(/Couldn't regenerate the summary/)).not.toBeInTheDocument()
   })
@@ -200,7 +225,7 @@ describe('BookmarkPage', () => {
       .mockRejectedValueOnce(new Error('API error: 500'))
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
+    await chooseFromMoreOnceLoaded('Regenerate')
     expect(await screen.findByText(/Couldn't regenerate the summary/)).toBeInTheDocument()
     expect(screen.getByText('First take.')).toBeInTheDocument()
   })
@@ -241,11 +266,11 @@ describe('BookmarkPage', () => {
       })
     }
 
-    it('opens in English with Show Japanese when a translation is stored', async () => {
+    it('opens in English with the language switch when a translation is stored', async () => {
       withStoredTranslation()
       renderPage()
 
-      expect(await screen.findByRole('button', { name: 'Show Japanese' })).toBeEnabled()
+      expect(await screen.findByRole('radio', { name: '日本語' })).toBeEnabled()
       expect(screen.getByText('The article explains widgets.')).toBeInTheDocument()
       expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
     })
@@ -254,20 +279,20 @@ describe('BookmarkPage', () => {
       withStoredTranslation()
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Show Japanese' }))
+      fireEvent.click(await screen.findByRole('radio', { name: '日本語' }))
 
       const paragraph = await screen.findByText('この記事はウィジェットを説明する。')
       expect(paragraph.closest('[lang]')).toHaveAttribute('lang', 'ja')
       expect(screen.getByRole('heading', { level: 3, name: '要点' })).toBeInTheDocument()
       expect(screen.queryByText('The article explains widgets.')).not.toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Show English' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'English' }))
       expect(await screen.findByText('The article explains widgets.')).toBeInTheDocument()
       expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
       expect(api.getBookmark).toHaveBeenCalledTimes(1)
     })
 
-    it('offers no translation button without a stored translation', async () => {
+    it('offers no language switch without a stored translation', async () => {
       vi.mocked(api.getBookmark).mockResolvedValue({
         ...bookmark,
         summary: englishSummary,
@@ -276,7 +301,7 @@ describe('BookmarkPage', () => {
       renderPage()
 
       expect(await screen.findByText('The article explains widgets.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Japanese|Translate/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('radiogroup', { name: 'Summary language' })).not.toBeInTheDocument()
     })
 
     it('regenerating hides the old translation', async () => {
@@ -287,14 +312,14 @@ describe('BookmarkPage', () => {
       })
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Show Japanese' }))
+      fireEvent.click(await screen.findByRole('radio', { name: '日本語' }))
       expect(await screen.findByText('この記事はウィジェットを説明する。')).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
 
       expect(await screen.findByText('A second English take.')).toBeInTheDocument()
       expect(screen.queryByText('この記事はウィジェットを説明する。')).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /Japanese|English/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('radiogroup', { name: 'Summary language' })).not.toBeInTheDocument()
     })
   })
 
@@ -498,9 +523,7 @@ describe('BookmarkPage delete', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Example Article' })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Example Article on example.com/article' })
-    )
+    chooseFromMore('Delete')
 
     expect(api.deleteBookmark).not.toHaveBeenCalled()
     expect(
@@ -515,9 +538,7 @@ describe('BookmarkPage delete', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Example Article' })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Example Article on example.com/article' })
-    )
+    chooseFromMore('Delete')
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Confirm deleting Example Article on example.com/article',
@@ -533,9 +554,7 @@ describe('BookmarkPage delete', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Example Article' })
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Example Article on example.com/article' })
-    )
+    chooseFromMore('Delete')
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Confirm deleting Example Article on example.com/article',
@@ -544,9 +563,7 @@ describe('BookmarkPage delete', () => {
 
     expect(await screen.findByText("Couldn't delete this bookmark.")).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Example Article' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Delete Example Article on example.com/article' })
-    ).toBeInTheDocument()
+    expect(moreItem('Delete')).toBeEnabled()
   })
 })
 
@@ -611,7 +628,7 @@ describe('BookmarkPage summary polling', () => {
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+    chooseFromMore('Regenerate')
     await flush()
     expect(screen.getByText(/Couldn't regenerate the summary/)).toBeInTheDocument()
 
@@ -628,7 +645,7 @@ describe('BookmarkPage summary polling', () => {
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+    chooseFromMore('Regenerate')
     await flush()
     const countAfterFailure = vi.mocked(api.getBookmark).mock.calls.length
 
@@ -672,12 +689,12 @@ describe('BookmarkPage summary polling', () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
     expect(screen.getByText('Polled English summary.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Show Japanese' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '日本語' })).not.toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
-    expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '日本語' })).toBeInTheDocument()
   })
 
   it('picks up the translation of a summary it just regenerated', async () => {
@@ -695,14 +712,14 @@ describe('BookmarkPage summary polling', () => {
     })
     renderPage()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+    chooseFromMore('Regenerate')
     await flush()
     expect(screen.getByText('Second take.')).toBeInTheDocument()
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })
-    expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '日本語' })).toBeInTheDocument()
   })
 
   it('does not poll for a translation when it loads with a summary and no translation', async () => {
@@ -848,7 +865,7 @@ describe('BookmarkPage summary polling', () => {
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
     await flush()
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+    chooseFromMore('Regenerate')
     await flush()
     expect(screen.getByText(/Couldn't regenerate the summary/)).toBeInTheDocument()
 
@@ -901,7 +918,7 @@ describe('labels', () => {
       labels: ['typescript'],
     })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate' }))
+    await chooseFromMoreOnceLoaded('Regenerate')
     expect(api.generateSummary).toHaveBeenCalledWith('1')
     expect(await screen.findByText('typescript')).toBeInTheDocument()
   })
@@ -916,7 +933,7 @@ describe('labels', () => {
     renderPage()
     expect(await screen.findByText('old-topic')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+    chooseFromMore('Regenerate')
 
     expect(await screen.findByText('New summary.')).toBeInTheDocument()
     expect(screen.queryByText('old-topic')).not.toBeInTheDocument()
@@ -932,7 +949,9 @@ describe('article chat', () => {
 
   it('offers a question box once the bookmark has loaded', async () => {
     renderPage()
-    expect(await screen.findByRole('textbox', { name: 'Ask a question' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('textbox', { name: 'Ask about this article' })
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument()
   })
 
@@ -940,7 +959,7 @@ describe('article chat', () => {
     vi.mocked(api.askQuestion).mockResolvedValue({ answer: 'An answer.' })
     renderPage()
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Ask a question' }), {
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Ask about this article' }), {
       target: { value: 'A question?' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
@@ -1604,13 +1623,13 @@ describe('BookmarkPage video summaries', () => {
       renderPage()
       await advance(0)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
 
       expect(screen.getByText(`${TOO_LONG_COPY} ${UNCHANGED}`)).toBeInTheDocument()
       expect(screen.queryByText(/Couldn't regenerate the summary/)).not.toBeInTheDocument()
       expect(screen.getByText('A thin page summary.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Regenerate' })).not.toBeInTheDocument()
+      expect(moreItemOrNull('Regenerate')).toBeNull()
     })
 
     it('says why an unavailable video was refused, and keeps Regenerate', async () => {
@@ -1618,11 +1637,11 @@ describe('BookmarkPage video summaries', () => {
       renderPage()
       await advance(0)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
 
       expect(screen.getByText(`${UNAVAILABLE_COPY} ${UNCHANGED}`)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
     })
 
     it('keeps the generic line for a failure that carried no code', async () => {
@@ -1630,13 +1649,13 @@ describe('BookmarkPage video summaries', () => {
       renderPage()
       await advance(0)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
 
       expect(
         screen.getByText(/Couldn't regenerate the summary — the one above is unchanged\./)
       ).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
     })
 
     it('shows the running copy and picks up the summary when another instance is watching', async () => {
@@ -1648,11 +1667,11 @@ describe('BookmarkPage video summaries', () => {
         videoSummaryState: stateAgo(30000, 'running'),
       })
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
 
       expect(screen.getByText(RUNNING_COPY)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeDisabled()
+      expect(moreItem('Regenerate')).toBeDisabled()
       expect(screen.queryByText(/Couldn't regenerate/)).not.toBeInTheDocument()
 
       vi.mocked(api.getBookmark).mockResolvedValue({
@@ -1664,7 +1683,7 @@ describe('BookmarkPage video summaries', () => {
 
       expect(screen.getByText('The real video summary.')).toBeInTheDocument()
       expect(screen.queryByText(RUNNING_COPY)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
       vi.mocked(api.getBookmark).mockResolvedValue({
         ...video,
         summary: 'The real video summary.',
@@ -1672,7 +1691,7 @@ describe('BookmarkPage video summaries', () => {
         summaryTranslation: '本物の動画の要約。',
       })
       await advance(2000)
-      expect(screen.getByRole('button', { name: 'Show Japanese' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: '日本語' })).toBeInTheDocument()
       const countAfterLanding = vi.mocked(api.getBookmark).mock.calls.length
       await advance(20000)
       expect(api.getBookmark).toHaveBeenCalledTimes(countAfterLanding)
@@ -1687,7 +1706,7 @@ describe('BookmarkPage video summaries', () => {
         videoSummaryState: stateAgo(30000, 'running'),
       })
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
       expect(screen.getByText(RUNNING_COPY)).toBeInTheDocument()
 
@@ -1700,7 +1719,7 @@ describe('BookmarkPage video summaries', () => {
       expect(screen.getByText(`${UNAVAILABLE_COPY} ${UNCHANGED}`)).toBeInTheDocument()
       expect(screen.queryByText(RUNNING_COPY)).not.toBeInTheDocument()
       expect(screen.getByText('A thin page summary.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
     })
 
     it('shows the generic line once the run another instance was watching goes stale', async () => {
@@ -1712,7 +1731,7 @@ describe('BookmarkPage video summaries', () => {
         videoSummaryState: stateAgo(650_000, 'running'),
       })
 
-      fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }))
+      chooseFromMore('Regenerate')
       await advance(0)
       expect(screen.getByText(RUNNING_COPY)).toBeInTheDocument()
 
@@ -1722,7 +1741,7 @@ describe('BookmarkPage video summaries', () => {
         screen.getByText(/Couldn't regenerate the summary — the one above is unchanged\./)
       ).toBeInTheDocument()
       expect(screen.queryByText(RUNNING_COPY)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
     })
 
     it('shows a failure stored by an earlier visit, with no Regenerate for a too-long video', async () => {
@@ -1735,7 +1754,7 @@ describe('BookmarkPage video summaries', () => {
 
       expect(screen.getByText(`${TOO_LONG_COPY} ${UNCHANGED}`)).toBeInTheDocument()
       expect(screen.getByText('A thin page summary.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Regenerate' })).not.toBeInTheDocument()
+      expect(moreItemOrNull('Regenerate')).toBeNull()
     })
 
     it('shows the generic line for a stored failure without a specific reason', async () => {
@@ -1749,7 +1768,7 @@ describe('BookmarkPage video summaries', () => {
       expect(
         screen.getByText(/Couldn't regenerate the summary — the one above is unchanged\./)
       ).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+      expect(moreItem('Regenerate')).toBeEnabled()
     })
   })
 

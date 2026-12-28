@@ -17,8 +17,8 @@ test.describe('ask about an article', () => {
 
     await page.goto(`/bookmarks/${id}`)
 
-    await expect(page.getByRole('heading', { name: 'Ask a question' })).toBeVisible()
-    await expect(page.getByLabel('Ask a question')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ask about this article' })).toBeVisible()
+    await expect(page.getByLabel('Ask about this article')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })
 
@@ -30,7 +30,7 @@ test.describe('ask about an article', () => {
     })
 
     await page.goto(`/bookmarks/${id}`)
-    const box = page.getByLabel('Ask a question')
+    const box = page.getByLabel('Ask about this article')
     await box.fill('What is this page about?')
     await box.press('Control+Enter')
 
@@ -48,7 +48,7 @@ test.describe('ask about an article', () => {
     })
 
     await page.goto(`/bookmarks/${id}`)
-    await page.getByLabel('Ask a question').fill('What is this page about?')
+    await page.getByLabel('Ask about this article').fill('What is this page about?')
     await page.getByRole('button', { name: 'Ask' }).click()
 
     await expect(page.getByText('What is this page about?')).toBeVisible()

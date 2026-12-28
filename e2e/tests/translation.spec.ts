@@ -23,15 +23,17 @@ test.describe('the stored Japanese translation of a summary', () => {
     await page.goto(`/bookmarks/${id}`)
 
     await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
-    await page.getByRole('button', { name: 'Show Japanese' }).click()
+    await page.getByRole('radio', { name: '日本語' }).click()
     await expect(page.getByText(STORED_TRANSLATION)).toBeVisible()
     await expect(page.getByText(ENGLISH_SUMMARY)).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Show English' }).click()
+    await page.getByRole('radio', { name: 'English' }).click()
     await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
   })
 
-  test('offers no translation button for an English summary without one', async ({ page }) => {
+  test('offers no language switch for an English summary without a translation', async ({
+    page,
+  }) => {
     const id = await seedBookmark({
       url: 'https://example.com',
       title: 'Example Domain',
@@ -41,8 +43,8 @@ test.describe('the stored Japanese translation of a summary', () => {
     await page.goto(`/bookmarks/${id}`)
 
     await expect(page.getByText(ENGLISH_SUMMARY)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Japanese|Translate/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'More actions' })).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Summary language' })).toHaveCount(0)
   })
 
   test('offers none for a summary that is already Japanese', async ({ page }) => {
@@ -55,7 +57,7 @@ test.describe('the stored Japanese translation of a summary', () => {
     await page.goto(`/bookmarks/${id}`)
 
     await expect(page.getByText(JAPANESE_SUMMARY)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Regenerate' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Japanese|Translate/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'More actions' })).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Summary language' })).toHaveCount(0)
   })
 })

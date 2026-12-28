@@ -46,7 +46,7 @@ test.describe('read-aloud', () => {
     await signIn(page)
 
     await page.getByRole('link', { name: /First article/ }).click()
-    await page.getByRole('button', { name: 'JA', exact: true }).click()
+    await page.getByRole('radio', { name: '日本語' }).click()
     await page.getByRole('button', { name: 'Listen', exact: true }).click()
 
     const bar = page.getByRole('region', { name: 'Audio player' })

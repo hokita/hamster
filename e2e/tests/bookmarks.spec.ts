@@ -51,7 +51,8 @@ test.describe('bookmarks', () => {
   test('deletes a bookmark from its own page, for good', async ({ page }) => {
     await addExampleAndOpenIt(page)
 
-    await page.getByRole('button', { name: 'Delete Example Domain on example.com' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page
       .getByRole('button', { name: 'Confirm deleting Example Domain on example.com' })
       .click()
@@ -65,7 +66,8 @@ test.describe('bookmarks', () => {
   test('keeps a bookmark when the delete is cancelled', async ({ page }) => {
     await addExampleAndOpenIt(page)
 
-    await page.getByRole('button', { name: 'Delete Example Domain on example.com' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page
       .getByRole('button', { name: 'Cancel deleting Example Domain on example.com' })
       .click()

@@ -65,11 +65,13 @@ test.describe('bookmark summary page', () => {
     await page.goto(`/bookmarks/${id}`)
     await expect(page.getByText('A stored summary.')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Regenerate' }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Regenerate' }).click()
 
     await expect(page.getByText(/Couldn't regenerate the summary/)).toBeVisible()
     await expect(page.getByText('A stored summary.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Regenerate' })).toBeEnabled()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeEnabled()
   })
 
   test('shows an error for a bookmark that does not exist', async ({ page }) => {
