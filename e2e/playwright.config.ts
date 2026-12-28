@@ -10,6 +10,14 @@ export default defineConfig({
     baseURL: 'http://localhost:5174',
     trace: 'on-first-retry',
   },
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1280, height: 720 } } },
+    {
+      name: 'phone',
+      use: { viewport: { width: 390, height: 844 } },
+      testMatch: /\/(bookmarks|summary)\.spec\.ts$/,
+    },
+  ],
   reporter: [['html', { open: 'never' }]],
   webServer: [
     {

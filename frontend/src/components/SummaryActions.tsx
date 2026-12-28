@@ -1,7 +1,7 @@
 import type { Bookmark, SpeechLang } from '../api'
 import { describeBookmark } from '../bookmarkLabel'
 import ListenControls from './ListenControls'
-import MoreMenu, { type MoreMenuItem } from './MoreMenu'
+import MoreMenu from './MoreMenu'
 import ReadToggleButton from './ReadToggleButton'
 import SegmentedControl from './SegmentedControl'
 
@@ -17,7 +17,8 @@ interface SummaryActionsProps {
   isSwitchDisabled: boolean
   isTogglingRead: boolean
   onToggleRead: (isRead: boolean) => void
-  menuItems: MoreMenuItem[]
+  regenerate: { isRunning: boolean; isBlocked: boolean; onSelect: () => void } | null
+  onDelete: () => void
 }
 
 export default function SummaryActions({
@@ -27,7 +28,8 @@ export default function SummaryActions({
   isSwitchDisabled,
   isTogglingRead,
   onToggleRead,
-  menuItems,
+  regenerate,
+  onDelete,
 }: SummaryActionsProps) {
   return (
     <div
@@ -52,7 +54,20 @@ export default function SummaryActions({
           isPending={isTogglingRead}
           onToggle={onToggleRead}
         />
-        <MoreMenu items={menuItems} />
+        <MoreMenu
+          items={[
+            ...(regenerate
+              ? [
+                  {
+                    label: regenerate.isRunning ? 'Regenerating…' : 'Regenerate',
+                    onSelect: regenerate.onSelect,
+                    disabled: regenerate.isRunning || regenerate.isBlocked,
+                  },
+                ]
+              : []),
+            { label: 'Delete', onSelect: onDelete },
+          ]}
+        />
       </div>
     </div>
   )

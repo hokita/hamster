@@ -5,8 +5,7 @@ import type { User } from 'firebase/auth'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { auth } from './firebase'
 import LoginPage from './pages/LoginPage'
-import BookmarksPage from './pages/BookmarksPage'
-import BookmarkPage from './pages/BookmarkPage'
+import Inbox from './pages/Inbox'
 import { PlayerProvider } from './player/PlayerContext'
 import PlayerBar from './components/PlayerBar'
 import CapDialog from './components/CapDialog'
@@ -32,8 +31,10 @@ export default function App() {
       <UsageProvider>
         <AudioShell>
           <Routes>
-            <Route path="/" element={<BookmarksPage />} />
-            <Route path="/bookmarks/:id" element={<BookmarkPage />} />
+            <Route element={<Inbox />}>
+              <Route path="/" />
+              <Route path="/bookmarks/:id" />
+            </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <PlayerBar />

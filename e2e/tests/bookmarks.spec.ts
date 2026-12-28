@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { showList } from '../fixtures/layout'
 import { signIn } from '../fixtures/auth'
 import { clearFirestore, seedBookmark } from '../fixtures/firestore'
 
@@ -72,7 +73,7 @@ test.describe('bookmarks', () => {
       .getByRole('button', { name: 'Cancel deleting Example Domain on example.com' })
       .click()
 
-    await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+    await showList(page)
     await page.reload()
     await expect(page.getByRole('link', { name: /Example Domain/ })).toBeVisible()
   })
@@ -86,7 +87,7 @@ test.describe('bookmarks', () => {
     await expect(
       page.getByRole('button', { name: 'Mark Example Domain on example.com as unread' })
     ).toBeVisible()
-    await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+    await showList(page)
     await expect(page.getByRole('link', { name: /Example Domain/ })).toContainText('Read')
 
     await page.reload()
@@ -100,7 +101,7 @@ test.describe('bookmarks', () => {
     )
     await page.getByRole('button', { name: 'Mark Example Domain on example.com as read' }).click()
     expect((await readWritten).status()).toBe(204)
-    await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+    await showList(page)
 
     await page.getByRole('radio', { name: 'Unread' }).click()
     await expect(page.getByRole('link', { name: /Example Domain/ })).toHaveCount(0)
@@ -119,7 +120,7 @@ test.describe('bookmarks', () => {
       page.getByRole('button', { name: 'Mark Example Domain on example.com as read' })
     ).toBeVisible()
 
-    await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+    await showList(page)
     await expect(page.getByRole('link', { name: /Example Domain/ })).not.toContainText('Read')
   })
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faLink, faPlay } from '@fortawesome/free-solid-svg-icons'
 import type { Bookmark } from '../api'
@@ -154,10 +154,14 @@ export default function BookmarkList({
         return (
           <li key={bookmark.id} className="group border-b border-gray-100 last:border-b-0">
             <div className="flex items-center">
-              <Link
+              <NavLink
                 to={`/bookmarks/${bookmark.id}`}
                 aria-labelledby={`bookmark-title-${bookmark.id} bookmark-meta-${bookmark.id}`}
-                className="flex flex-1 min-w-0 items-center gap-3 py-2.5 px-1 rounded-md hover:bg-gray-50"
+                className={({ isActive }) =>
+                  `flex flex-1 min-w-0 items-center gap-3 py-2.5 px-1 rounded-md ${
+                    isActive ? 'bg-amber-50' : 'hover:bg-gray-50'
+                  }`
+                }
               >
                 <span className="flex items-center justify-center w-7 h-7 rounded-md bg-gray-100 text-gray-500 flex-shrink-0 overflow-hidden">
                   {iconSrc ? (
@@ -211,7 +215,7 @@ export default function BookmarkList({
                     </span>
                   )}
                 </span>
-              </Link>
+              </NavLink>
               {onPlay && bookmark.summary && (
                 <Button
                   variant="icon"

@@ -25,6 +25,10 @@ PRs #80â€“#84 merged after the page's as-is capture and covered part of steps 1â
 | Step 3 phone mock: More in the top bar, Mark as read under the summary | One action bar on every width; on phones Mark as read and More wrap to a second row, left-aligned | One layout to test and maintain. Moving More to the top bar belongs with step 4's layout work |
 | Step 3: no "Summary" heading in the mock | Kept as a visually hidden `h2` | Screen-reader heading navigation still lands on the summary |
 | Step 3 mock: selected language segment filled dark | Outlined segment, the same `SegmentedControl` as step 2's filter | A filled segment would be a second filled control next to Listen; one component for both switches |
+| Step 4 mock: a full-width top bar holding the URL field, the meter and the account menu | Not built; the add field, meter and Sign out stay in the list column, which uses container queries to take the phone layout at 400px | Not in the step list. A top bar is a separate layout change best judged on its own |
+| Step 4 mock: selected row in light gray | Selected row in `amber-50` | Gray-500 row text on `gray-100` measured 4.39:1, below the 4.5:1 floor (`contrast.spec.ts`) |
+| Step 4: one primary per view with Add bookmark in the list | Add bookmark is filled only while no bookmark is open; with one open, Listen (or Generate summary) is the view's filled button | Both columns share one view from 1024px (`primary-action.spec.ts`) |
+| Step 4: "Back to list" | Kept the existing name "Back to bookmarks", shown only below 1024px | Same accessible name the specs and users already know |
 
 ## Global Constraints
 
@@ -100,10 +104,10 @@ Every icon-only `<button>` uses `<Button variant="icon">`. The variant is one 40
 
 **Files:** `App.tsx` (routes), `pages/BookmarksPage.tsx`, `pages/BookmarkPage.tsx`, a new `useMediaQuery` hook (`frontend/src/useMediaQuery.ts`), and the e2e specs `bookmarks` and `summary` at both widths.
 
-- [ ] **Routing.** Failing unit tests: `at 1024px and wider /bookmarks/:id shows the list and the summary`; `below 1024px /bookmarks/:id shows only the summary`. From 1024px, `/bookmarks/:id` renders `BookmarksPage` with `BookmarkPage` in a pane: a 400px list column and a flexible pane. With no selection, the pane shows nothing selected plus the add field's hint, not an empty frame.
-- [ ] **Selection.** Failing tests: `selecting a row keeps the list scroll position`; `focus moves to the pane's heading`; `the playing audio keeps playing`; `the selected row has aria-current="page"`.
-- [ ] **Back link.** "Back to list" shows only below 1024px.
-- [ ] e2e: the bookmarks and summary specs run at 1280 and 390. Screenshots at both widths. Run all checks.
+- [x] **Routing.** Failing unit tests: `at 1024px and wider /bookmarks/:id shows the list and the summary`; `below 1024px /bookmarks/:id shows only the summary`. From 1024px, `/bookmarks/:id` renders `BookmarksPage` with `BookmarkPage` in a pane: a 400px list column and a flexible pane. With no selection, the pane shows nothing selected plus the add field's hint, not an empty frame.
+- [x] **Selection.** Failing tests: `selecting a row keeps the list scroll position`; `focus moves to the pane's heading`; `the playing audio keeps playing`; `the selected row has aria-current="page"`.
+- [x] **Back link.** "Back to list" shows only below 1024px.
+- [x] e2e: the bookmarks and summary specs run at 1280 and 390. Screenshots at both widths. Run all checks.
 
 ## Step 5 (PR 5): player bar
 

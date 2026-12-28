@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { UsageSummary } from '../api'
 import { useUsage } from '../usage/useUsage'
 import { USAGE_BAR_COLORS } from '../usage/barColors'
@@ -40,13 +41,20 @@ export default function UsageMeter() {
           />
         </span>
         <span>
-          <span className="sr-only sm:not-sr-only">Read-aloud</span> {usage.percent}%{' '}
-          <span className="sr-only sm:not-sr-only">used</span>
+          <span className="sr-only @md:not-sr-only">Read-aloud</span> {usage.percent}%{' '}
+          <span className="sr-only @md:not-sr-only">used</span>
         </span>
       </button>
-      {open && (
-        <UsageSheet usage={usage} onClose={close} onHardStopChange={(on) => void setHardStop(on)} />
-      )}
+      {open &&
+        createPortal(
+          <UsageSheet
+            usage={usage}
+            onClose={close}
+            onHardStopChange={(on) => void setHardStop(on)}
+            anchor={meterRef}
+          />,
+          document.body
+        )}
     </div>
   )
 }

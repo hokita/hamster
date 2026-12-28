@@ -6,9 +6,10 @@ import Button from './Button'
 
 interface BookmarkFormProps {
   onAdd: (bookmark: { url: string }) => Promise<void>
+  isPrimary?: boolean
 }
 
-export default function BookmarkForm({ onAdd }: BookmarkFormProps) {
+export default function BookmarkForm({ onAdd, isPrimary = true }: BookmarkFormProps) {
   const [url, setUrl] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -36,7 +37,7 @@ export default function BookmarkForm({ onAdd }: BookmarkFormProps) {
         className="min-w-0 flex-1 border border-gray-300 rounded-md px-3 py-2 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-700"
       />
       <Button
-        variant="primary"
+        variant={isPrimary ? 'primary' : 'secondary'}
         className="shrink-0 whitespace-nowrap"
         type="submit"
         disabled={submitting}
