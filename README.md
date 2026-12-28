@@ -24,13 +24,14 @@ hamster/
 
 ## Marking as read
 
-Every row in the list carries a check button that marks its bookmark read, and each bookmark's
-page has the same control spelled out under its summary, where a reader ends up once they have
-read it. A read bookmark's title dims and its row says "Read", so a glance down the list picks out
-what is still waiting. The same button undoes it: read state is one click in either direction, so
-unlike deleting it asks nothing first.
+Each bookmark's page has a **Mark as read** button under its summary, where a reader ends up once
+they have read it; list rows keep only the ▶ button, so titles have room on a phone. Listening to a
+summary to the end also marks it read. A read bookmark's title dims and its row says "Read", so a
+glance down the list picks out what is still waiting. The same button on the page undoes it: read
+state is one click in either direction, so unlike deleting it asks nothing first.
 
-Above the list, an All / Unread / Read filter narrows what is shown. It starts on All, so nothing
+Above the list, an All / Unread / Read control (one radio group; arrow keys move the choice)
+narrows what is shown. It starts on All, so nothing
 is hidden until you ask for it, and it applies to the list the page already holds — switching
 costs no round trip, and a bookmark leaves the Unread view the moment it is marked, not a request
 later. The choice is not persisted: a reload opens on All again. When a filter matches nothing,
@@ -40,15 +41,15 @@ belongs to a genuinely empty library.
 `PUT /api/bookmarks/:id/read` takes `{ "isRead": true }` or `false` — the state to store, not
 "flip it", so a retried request after a dropped response cannot land the bookmark on the opposite
 of what was asked for. It answers `204`, or `404` if the bookmark is gone: a flag recorded about
-something that no longer exists is a failure, not a state that already holds. Both places show
-the change immediately and put it back, with an error, if the write fails. Bookmarks saved before
+something that no longer exists is a failure, not a state that already holds. The page and the
+list show the change immediately and put it back, with an error, if the write fails. Bookmarks saved before
 this feature carry no stored flag and read as unread.
 
 ## Deleting
 
-Every row in the list carries a delete button, and each bookmark's own page has one under its
-summary. Deleting is permanent — there is no trash and no undo — so both ask for confirmation
-first, inline next to the button. Deleting from a bookmark's page returns to the list.
+Each bookmark's own page has a **Delete** button at the bottom. Deleting is permanent — there is no
+trash and no undo — so it asks for confirmation first, inline next to the button, and then returns
+to the list.
 
 `DELETE /api/bookmarks/:id` is idempotent: it answers `204` whether or not the bookmark was still
 there, so a second delete (a stale list row, a retried request) is not an error. A summary
@@ -162,8 +163,8 @@ character once. Before a synthesis the backend reserves its characters in Firest
 go over the limit; afterwards it settles what was actually sent. Timeouts and server errors still
 count, so the meter errs high. The month is the Pacific Time calendar month, like Cloud Billing.
 
-The chip beside **Sign out** shows this month's share and opens the details. From 80 % it turns amber
-and a banner appears; at 100 % new audio stops (saved audio still plays) until the month resets,
+The meter beside **Sign out** ("Read-aloud 85% used"; on a phone just the bar and the percent) shows
+this month's share and opens the details. From 80 % it turns amber, at 100 % red; at 100 % new audio stops (saved audio still plays) until the month resets,
 unless you tap **Allow paid audio until <reset>**. "Stop new audio at the free limit" in the
 details turns the stop off for good. `TTS_FREE_CHARS` lowers the limit, for example when other
 projects on the same billing account also use Chirp 3 HD.
