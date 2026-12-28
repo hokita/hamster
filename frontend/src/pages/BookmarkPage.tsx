@@ -1,33 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowLeft, faSpinner, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons'
+import { faArrowLeft, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api'
-import type { Bookmark, SpeechLang } from '../api'
+import type { Bookmark } from '../api'
 import { VIDEO_RUNNING_STALE_MS, errorCode, isFreshRunning, pollAdvance } from './bookmarkSync'
 import { describeEmptyState, describeRegenerateState } from './summaryState'
+import { describeSummaryLanguage } from './summaryLanguage'
 import { useBookmarkDelete } from './useBookmarkDelete'
+import { useReadState } from './useReadState'
 import { textLanguage } from '../textLanguage'
 import { describeBookmark } from '../bookmarkLabel'
 import DeleteConfirmation from '../components/DeleteConfirmation'
 import ArticleChat from '../components/ArticleChat'
 import SummaryActions from '../components/SummaryActions'
+import ActionError from '../components/ActionError'
+import { useLatestCallback } from '../useLatestCallback'
 import BookmarkHeader from '../components/BookmarkHeader'
 import SummarySection from '../components/SummarySection'
 import BookmarkLoadError from '../components/BookmarkLoadError'
 import { loadErrorOf } from '../loadError'
 import type { LoadError } from '../loadError'
-import { useOptionalPlayer } from '../player/usePlayer'
 
 const POLL_INTERVAL_MS = 2000
 const MAX_POLL_ATTEMPTS = 45
 const MAX_VIDEO_POLL_ATTEMPTS = 300
-
-interface PendingRead {
-  token: number
-  isRead: boolean
-  settledAtFetchId: number | null
-}
 
 interface BookmarkPageProps {
   inPane?: boolean
@@ -36,11 +33,7 @@ interface BookmarkPageProps {
 
 export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPageProps) {
   const { id } = useParams<{ id: string }>()
-  const latestOnChanged = useRef(onChanged)
-  useEffect(() => {
-    latestOnChanged.current = onChanged
-  })
-  const notifyChanged = () => latestOnChanged.current?.()
+  const notifyChanged = useLatestCallback(onChanged)
   const deletion = useBookmarkDelete(id, notifyChanged)
   const heading = useRef<HTMLHeadingElement>(null)
   const [bookmark, setBookmark] = useState<Bookmark | null>(null)
@@ -51,14 +44,18 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
   const [generateFailed, setGenerateFailed] = useState(false)
   const [generateFailureCode, setGenerateFailureCode] = useState<string | undefined>(undefined)
   const [now, setNow] = useState(() => Date.now())
-  const [isTogglingRead, setIsTogglingRead] = useState(false)
-  const [readToggleFailed, setReadToggleFailed] = useState(false)
   const [japaneseShownFor, setJapaneseShownFor] = useState<string | null>(null)
   const [watchedSummary, setWatchedSummary] = useState<string | null>(null)
   const [supersededSummary, setSupersededSummary] = useState<string | null>(null)
-  const pendingRead = useRef<PendingRead | null>(null)
-  const readToggleToken = useRef(0)
   const bookmarkFetchId = useRef(0)
+  const readState = useReadState({
+    id,
+    bookmark,
+    setBookmark,
+    fetchCounter: bookmarkFetchId,
+    notifyChanged,
+  })
+  const adopt = readState.adopt
   const [loadedId, setLoadedId] = useState(id)
   if (loadedId !== id) {
     setLoadedId(id)
@@ -69,8 +66,6 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     setGenerateFailureCode(undefined)
     setIsGenerating(false)
     setSupersededSummary(null)
-    setIsTogglingRead(false)
-    setReadToggleFailed(false)
     setJapaneseShownFor(null)
     setWatchedSummary(null)
   }
@@ -83,38 +78,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
   const latestId = useRef(id)
   useEffect(() => {
     latestId.current = id
-    pendingRead.current = null
   }, [id])
-
-  const player = useOptionalPlayer()
-  const latestBookmark = useRef<Bookmark | null>(null)
-  const latestToggleRead = useRef<(isRead: boolean) => Promise<void>>(async () => {})
-  useEffect(() => {
-    latestBookmark.current = bookmark
-    latestToggleRead.current = handleToggleRead
-  })
-  const onItemEnded = player?.onItemEnded
-  useEffect(() => {
-    if (!onItemEnded) return
-    return onItemEnded((endedId) => {
-      const shown = latestBookmark.current
-      if (!shown || shown.id !== endedId) return false
-      if (!shown.isRead) void latestToggleRead.current(true)
-      return true
-    })
-  }, [onItemEnded])
-
-  function adopt(result: Bookmark, issuedFetchId: number): Bookmark {
-    const pending = pendingRead.current
-    if (pending === null) return result
-    const answeredAfterWrite =
-      pending.settledAtFetchId !== null && issuedFetchId > pending.settledAtFetchId
-    if (answeredAfterWrite || result.isRead === pending.isRead) {
-      pendingRead.current = null
-      return result
-    }
-    return { ...result, isRead: pending.isRead }
-  }
 
   useEffect(() => {
     if (!id) return
@@ -136,7 +100,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     return () => {
       cancelled = true
     }
-  }, [id, loadAttempt])
+  }, [id, loadAttempt, adopt])
 
   function retryLoad() {
     setLoadError(null)
@@ -193,7 +157,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
             supersededSummary
           )
           if (!anyAdvanced) return
-          latestOnChanged.current?.()
+          notifyChanged()
           if (stale) return
           setBookmark(reconciled)
           if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
@@ -209,7 +173,17 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
       cancelled = true
       clearInterval(intervalId)
     }
-  }, [id, bookmark, isGenerating, supersededSummary, videoState, videoRunning, watchedSummary])
+  }, [
+    id,
+    bookmark,
+    isGenerating,
+    supersededSummary,
+    videoState,
+    videoRunning,
+    watchedSummary,
+    notifyChanged,
+    adopt,
+  ])
 
   async function handleGenerate() {
     if (!id) return
@@ -275,38 +249,6 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     }
   }
 
-  async function handleToggleRead(isRead: boolean) {
-    if (!id) return
-    const requestedId = id
-    const token = ++readToggleToken.current
-    pendingRead.current = { token, isRead, settledAtFetchId: null }
-    setIsTogglingRead(true)
-    setReadToggleFailed(false)
-    setBookmark((previous) => (previous ? { ...previous, isRead } : previous))
-    try {
-      await api.setReadState(requestedId, isRead)
-      notifyChanged()
-      if (readToggleToken.current === token && requestedId === latestId.current) {
-        pendingRead.current = { token, isRead, settledAtFetchId: bookmarkFetchId.current }
-        setBookmark((previous) =>
-          previous && previous.id === requestedId && previous.isRead !== isRead
-            ? { ...previous, isRead }
-            : previous
-        )
-      }
-    } catch {
-      if (pendingRead.current?.token !== token) return
-      pendingRead.current = null
-      if (requestedId !== latestId.current) return
-      setBookmark((previous) => (previous ? { ...previous, isRead: !isRead } : previous))
-      setReadToggleFailed(true)
-    } finally {
-      if (readToggleToken.current === token && requestedId === latestId.current) {
-        setIsTogglingRead(false)
-      }
-    }
-  }
-
   if (isLoading) {
     return (
       <div
@@ -323,10 +265,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     return <BookmarkLoadError error={loadError ?? 'failed'} onRetry={retryLoad} />
   }
 
-  const storedTranslation = bookmark.summaryTranslation ?? null
-  const showingTranslation =
-    storedTranslation !== null && japaneseShownFor !== null && japaneseShownFor === bookmark.summary
-
+  const language = describeSummaryLanguage(bookmark, japaneseShownFor)
   const summaryFacts = {
     isGenerating,
     generateFailed,
@@ -338,22 +277,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
 
   const regenerateState = describeRegenerateState(summaryFacts)
 
-  const summaryLang: SpeechLang = bookmark.summary ? textLanguage(bookmark.summary) : 'en'
-  const lang: SpeechLang = showingTranslation ? 'ja' : summaryLang
-  const offersLanguageSwitch = storedTranslation !== null && summaryLang === 'en'
   const offersRegenerate = Boolean(bookmark.summary) && (regenerateState?.offersButton ?? true)
-  const menuItems = [
-    ...(offersRegenerate
-      ? [
-          {
-            label: isGenerating ? 'Regenerating…' : 'Regenerate',
-            onSelect: () => void handleGenerate(),
-            disabled: isGenerating || Boolean(regenerateState?.running),
-          },
-        ]
-      : []),
-    { label: 'Delete', onSelect: deletion.askToConfirm },
-  ]
 
   return (
     <div className={inPane ? 'max-w-3xl px-8 pt-2 pb-10' : 'max-w-2xl mx-auto px-4 pt-6 pb-10'}>
@@ -371,29 +295,28 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
 
       <SummaryActions
         bookmark={bookmark}
-        lang={lang}
+        lang={language.lang}
         onLangChange={
-          offersLanguageSwitch
+          language.offersSwitch
             ? (next) => setJapaneseShownFor(next === 'ja' ? (bookmark.summary ?? null) : null)
             : undefined
         }
         isSwitchDisabled={isGenerating}
-        isTogglingRead={isTogglingRead}
-        onToggleRead={handleToggleRead}
-        menuItems={menuItems}
+        isTogglingRead={readState.isToggling}
+        onToggleRead={readState.toggle}
+        regenerate={
+          offersRegenerate
+            ? {
+                isRunning: isGenerating,
+                isBlocked: Boolean(regenerateState?.running),
+                onSelect: () => void handleGenerate(),
+              }
+            : null
+        }
+        onDelete={deletion.askToConfirm}
       />
-      {readToggleFailed && (
-        <p className="m-0 mt-2 flex items-center gap-2 text-sm text-red-700">
-          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-          Couldn&apos;t save the read state.
-        </p>
-      )}
-      {deletion.deleteFailed && (
-        <p className="m-0 mt-2 flex items-center gap-2 text-sm text-red-700">
-          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-          Couldn&apos;t delete this bookmark.
-        </p>
-      )}
+      {readState.failed && <ActionError message="Couldn't save the read state." />}
+      {deletion.deleteFailed && <ActionError message="Couldn't delete this bookmark." />}
       {(deletion.isConfirming || deletion.isDeleting) && (
         <div className="mt-3">
           <DeleteConfirmation
@@ -409,7 +332,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
 
       <SummarySection
         summary={bookmark.summary}
-        shownText={showingTranslation && storedTranslation ? storedTranslation : bookmark.summary}
+        shownText={language.shownText}
         isGenerating={isGenerating}
         regenerateState={regenerateState}
         emptyState={emptyState}
