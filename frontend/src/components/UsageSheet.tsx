@@ -1,3 +1,4 @@
+import { useLayoutEffect, type RefObject } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { UsageSummary } from '../api'
@@ -10,6 +11,7 @@ import {
   summariesLeft,
   viewerTimeZone,
 } from '../usage/format'
+import { popoverPosition } from '../usage/popoverPosition'
 import { USAGE_BAR_COLORS } from '../usage/barColors'
 import { useDialogFocus } from './useDialogFocus'
 
@@ -26,12 +28,31 @@ export default function UsageSheet({
   usage,
   onClose,
   onHardStopChange,
+  anchor,
 }: {
   usage: UsageSummary
   onClose: () => void
   onHardStopChange: (on: boolean) => void
+  anchor: RefObject<HTMLElement>
 }) {
   const { ref, onKeyDown } = useDialogFocus<HTMLDivElement>(onClose)
+  useLayoutEffect(() => {
+    function place() {
+      const sheet = ref.current
+      const rect = anchor.current?.getBoundingClientRect()
+      if (!sheet || !rect) return
+      const { top, right } = popoverPosition(rect, window.innerWidth)
+      sheet.style.setProperty('--usage-sheet-top', `${top}px`)
+      sheet.style.setProperty('--usage-sheet-right', `${right}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [anchor, ref])
   const timeZone = viewerTimeZone()
   const fill = Math.min(100, usage.percent)
 
@@ -48,7 +69,7 @@ export default function UsageSheet({
         aria-modal="true"
         aria-labelledby="usage-sheet-title"
         onKeyDown={onKeyDown}
-        className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem] sm:rounded-xl sm:p-5"
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-xl bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:inset-x-auto sm:bottom-auto sm:top-(--usage-sheet-top) sm:right-(--usage-sheet-right) sm:w-[24rem] sm:rounded-xl sm:p-5"
       >
         <div
           aria-hidden="true"

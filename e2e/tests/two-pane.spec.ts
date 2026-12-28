@@ -56,6 +56,30 @@ test.describe('two-pane layout from 1024px', () => {
     await expect(list(page).getByRole('button', { name: /^Read-aloud \d+% used$/ })).toBeVisible()
   })
 
+  test('the usage dialog opened from the list column is drawn in full', async ({ page }) => {
+    await list(page)
+      .getByRole('button', { name: /^Read-aloud \d+% used$/ })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Read-aloud usage' })
+    await expect(dialog).toBeVisible()
+
+    const box = await dialog.boundingBox()
+    if (!box) throw new Error('usage dialog has no box')
+    const corners = [
+      [box.x + 4, box.y + 4],
+      [box.x + box.width - 4, box.y + 4],
+      [box.x + 4, box.y + box.height - 4],
+      [box.x + box.width - 4, box.y + box.height - 4],
+    ]
+    const drawn = await dialog.evaluate(
+      (element, points) =>
+        points.map(([x, y]) => element.contains(document.elementFromPoint(x, y))),
+      corners
+    )
+    expect(drawn).toEqual([true, true, true, true])
+    expect(box.x).toBeGreaterThanOrEqual(0)
+  })
+
   test('the playing audio keeps playing when another row is selected', async ({ page }) => {
     await row(page, COUNT).click()
     await pane(page).getByRole('button', { name: 'Listen', exact: true }).click()
