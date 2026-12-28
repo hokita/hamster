@@ -1,5 +1,6 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
+import type { RefObject } from 'react'
 import type { Bookmark } from '../api'
 import { formatRelativeTime } from '../relativeTime'
 
@@ -11,10 +12,21 @@ function hostnameOf(url: string): string | null {
   }
 }
 
-export default function BookmarkHeader({ bookmark }: { bookmark: Bookmark }) {
+interface BookmarkHeaderProps {
+  bookmark: Bookmark
+  headingRef?: RefObject<HTMLHeadingElement>
+}
+
+export default function BookmarkHeader({ bookmark, headingRef }: BookmarkHeaderProps) {
   return (
     <>
-      <h1 className="mt-4 mb-1 text-2xl font-bold text-gray-900">{bookmark.title}</h1>
+      <h1
+        ref={headingRef}
+        tabIndex={-1}
+        className="mt-4 mb-1 text-2xl font-bold text-gray-900 outline-none"
+      >
+        {bookmark.title}
+      </h1>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-gray-500">
         <a
           href={bookmark.url}

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { showList } from '../fixtures/layout'
 import { signIn } from '../fixtures/auth'
 import { clearFirestore, countDocuments, seedBookmark } from '../fixtures/firestore'
 
@@ -53,7 +54,7 @@ test.describe('read-aloud', () => {
     await expect(bar).toContainText('JA summary')
     await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Back to bookmarks' }).click()
+    await showList(page)
     await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
     expect(await page.locator('audio').count()).toBe(1)
   })

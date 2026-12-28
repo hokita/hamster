@@ -40,8 +40,8 @@ export default function UsageMeter() {
           />
         </span>
         <span>
-          <span className="sr-only sm:not-sr-only">Read-aloud</span> {usage.percent}%{' '}
-          <span className="sr-only sm:not-sr-only">used</span>
+          <span className="sr-only @md:not-sr-only">Read-aloud</span> {usage.percent}%{' '}
+          <span className="sr-only @md:not-sr-only">used</span>
         </span>
       </button>
       {open && (

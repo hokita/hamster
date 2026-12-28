@@ -22,6 +22,15 @@ hamster/
 └── e2e/        # Playwright end-to-end tests
 ```
 
+## Layout
+
+From 1024px wide, the list stays in a 400px column and `/bookmarks/:id` opens in a pane beside it.
+Selecting another row keeps the list where it was scrolled, moves focus to the bookmark's title and
+leaves any audio playing; marking read, regenerating or deleting in the pane updates the list.
+**Add bookmark** is the filled button only while no bookmark is open. Below 1024px the list and a
+bookmark are separate pages, with **Back to bookmarks** between them. The same URL works at either
+width, and resizing across 1024px switches layout in place.
+
 ## Marking as read
 
 Each bookmark's page has a **Mark as read** button under its summary, where a reader ends up once
@@ -320,6 +329,9 @@ npm ci && npm run test:emulator
 (cd e2e && npm install && npx playwright install --with-deps chromium && npm test)
 # e2e runs emulators + backend + frontend automatically
 ```
+
+e2e runs every spec at 1280×720 (the two-pane layout) and the `bookmarks` and `summary` specs
+again at 390×844 (separate pages).
 
 ## Environment variables (backend)
 

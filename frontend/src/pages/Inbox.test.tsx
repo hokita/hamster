@@ -1,0 +1,186 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+
+vi.mock('../api', () => ({
+  api: {
+    listBookmarks: vi.fn(),
+    createBookmark: vi.fn(),
+    getBookmark: vi.fn(),
+    generateSummary: vi.fn(),
+    setReadState: vi.fn(),
+    deleteBookmark: vi.fn(),
+    askQuestion: vi.fn(),
+  },
+}))
+vi.mock('../firebase', () => ({ auth: {} }))
+vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
+
+import { api } from '../api'
+import type { Bookmark } from '../api'
+import Inbox from './Inbox'
+import { UsageContext } from '../usage/useUsage'
+import { fakeUsageApi } from '../components/usageTestKit'
+import { setViewportWidth } from '../mediaQueryTestKit'
+
+const first: Bookmark = {
+  id: 'b1',
+  url: 'https://first.example.com/post',
+  title: 'First article',
+  summary: 'The first summary.',
+  shortSummary: 'First in short.',
+  labels: [],
+  isRead: false,
+  createdAt: '2026-12-27T00:00:00.000Z',
+}
+const second: Bookmark = {
+  ...first,
+  id: 'b2',
+  url: 'https://second.example.com/post',
+  title: 'Second article',
+  summary: 'The second summary.',
+  shortSummary: 'Second in short.',
+}
+
+function LocationProbe() {
+  return <output aria-label="Current path">{useLocation().pathname}</output>
+}
+
+function renderInbox(at: string) {
+  return render(
+    <MemoryRouter initialEntries={[at]}>
+      <UsageContext.Provider value={fakeUsageApi(null)}>
+        <Routes>
+          <Route element={<Inbox />}>
+            <Route path="/" />
+            <Route path="/bookmarks/:id" />
+          </Route>
+        </Routes>
+        <LocationProbe />
+      </UsageContext.Provider>
+    </MemoryRouter>
+  )
+}
+
+const list = () => screen.getByRole('region', { name: 'Bookmarks' })
+const pane = () => screen.getByRole('region', { name: 'Selected bookmark' })
+const row = (title: string) => within(list()).getByRole('link', { name: new RegExp(title) })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.listBookmarks).mockResolvedValue([first, second])
+  vi.mocked(api.getBookmark).mockImplementation(async (id) => (id === 'b2' ? second : first))
+  vi.mocked(api.setReadState).mockResolvedValue(undefined)
+  vi.mocked(api.deleteBookmark).mockResolvedValue(undefined)
+})
+
+describe('Inbox at 1024px and wider', () => {
+  beforeEach(() => setViewportWidth(1280))
+
+  it('shows the list and the summary at /bookmarks/:id', async () => {
+    renderInbox('/bookmarks/b1')
+
+    expect(await within(list()).findByRole('link', { name: /Second article/ })).toBeInTheDocument()
+    expect(await within(pane()).findByText('The first summary.')).toBeInTheDocument()
+    expect(
+      within(pane()).queryByRole('link', { name: 'Back to bookmarks' })
+    ).not.toBeInTheDocument()
+  })
+
+  it('says nothing is selected at /, and how to add a bookmark', async () => {
+    renderInbox('/')
+
+    await within(list()).findByRole('link', { name: /First article/ })
+    expect(within(pane()).getByText('No bookmark selected.')).toBeInTheDocument()
+    expect(within(pane()).getByText(/paste its URL/)).toBeInTheDocument()
+  })
+
+  it('marks the selected row as the current page', async () => {
+    renderInbox('/bookmarks/b1')
+
+    await within(pane()).findByText('The first summary.')
+    expect(row('First article')).toHaveAttribute('aria-current', 'page')
+    expect(row('Second article')).not.toHaveAttribute('aria-current')
+  })
+
+  it('keeps the list and its scroll position when another row is selected', async () => {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    const column = list()
+    column.scrollTop = 240
+
+    fireEvent.click(row('Second article'))
+
+    expect(await within(pane()).findByText('The second summary.')).toBeInTheDocument()
+    expect(list()).toBe(column)
+    expect(column.scrollTop).toBe(240)
+    expect(api.listBookmarks).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves focus to the pane heading once the selected bookmark loads', async () => {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+
+    fireEvent.click(row('Second article'))
+
+    const heading = await within(pane()).findByRole('heading', { level: 1, name: 'Second article' })
+    await waitFor(() => expect(heading).toHaveFocus())
+  })
+
+  it('updates the row once the pane has saved it as read', async () => {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    vi.mocked(api.listBookmarks).mockResolvedValue([{ ...first, isRead: true }, second])
+
+    fireEvent.click(within(pane()).getByRole('button', { name: /Mark .* as read/ }))
+
+    await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('b1', true))
+    expect(await within(row('First article')).findByText(/Read/)).toBeInTheDocument()
+  })
+
+  it('drops a deleted bookmark from the list and empties the pane', async () => {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    vi.mocked(api.listBookmarks).mockResolvedValue([second])
+
+    fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm deleting/ }))
+
+    expect(await within(pane()).findByText('No bookmark selected.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(within(list()).queryByRole('link', { name: /First article/ })).not.toBeInTheDocument()
+    )
+    expect(screen.getByRole('status', { name: 'Current path' })).toHaveTextContent(/^\/$/)
+  })
+})
+
+describe('Inbox below 1024px', () => {
+  it('shows only the summary at /bookmarks/:id, with a way back', async () => {
+    renderInbox('/bookmarks/b1')
+
+    expect(await screen.findByText('The first summary.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to bookmarks' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Bookmarks' })).not.toBeInTheDocument()
+    expect(api.listBookmarks).not.toHaveBeenCalled()
+  })
+
+  it('shows only the list at /', async () => {
+    renderInbox('/')
+
+    expect(await screen.findByRole('link', { name: /First article/ })).toBeInTheDocument()
+    expect(screen.queryByText('No bookmark selected.')).not.toBeInTheDocument()
+  })
+
+  it('switches to the two-pane layout when widened, without refetching in a loop', async () => {
+    renderInbox('/bookmarks/b1')
+    await screen.findByText('The first summary.')
+
+    act(() => setViewportWidth(1280))
+
+    expect(await within(pane()).findByText('The first summary.')).toBeInTheDocument()
+    await within(list()).findByRole('link', { name: /First article/ })
+    expect(api.listBookmarks).toHaveBeenCalledTimes(1)
+    expect(api.getBookmark).toHaveBeenCalledTimes(2)
+  })
+})

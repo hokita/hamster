@@ -58,7 +58,17 @@ function withPendingReadStates(
   })
 }
 
-export default function BookmarksPage() {
+interface BookmarksPageProps {
+  inColumn?: boolean
+  changeCount?: number
+  addIsPrimary?: boolean
+}
+
+export default function BookmarksPage({
+  inColumn = false,
+  changeCount = 0,
+  addIsPrimary = true,
+}: BookmarksPageProps) {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -118,6 +128,10 @@ export default function BookmarksPage() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (changeCount > 0) void refresh({ background: true })
+  }, [changeCount, refresh])
 
   function retryLoad() {
     setError(null)
@@ -200,7 +214,7 @@ export default function BookmarksPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className={inColumn ? '@container' : '@container max-w-2xl mx-auto'}>
       <div className="flex items-center justify-between px-4 pt-6 pb-4 border-b border-gray-200">
         <h1 className="text-2xl font-bold">
           {listHeading(hasLoadedOnce && !isLoading ? visible.length : null, filter)}
@@ -220,7 +234,7 @@ export default function BookmarksPage() {
           className="mx-4 mt-4"
         />
       )}
-      <BookmarkForm onAdd={handleAdd} />
+      <BookmarkForm onAdd={handleAdd} isPrimary={addIsPrimary} />
       <div className="flex items-center gap-2 px-4 pb-1">
         <SegmentedControl
           label="Filter bookmarks by read state"

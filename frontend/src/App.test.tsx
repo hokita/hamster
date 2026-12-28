@@ -14,6 +14,7 @@ vi.mock('./pages/BookmarksPage', () => ({ default: () => <div>bookmarks page</di
 vi.mock('./pages/BookmarkPage', () => ({ default: () => <div>bookmark page</div> }))
 
 import App from './App'
+import { setViewportWidth } from './mediaQueryTestKit'
 
 describe('App', () => {
   beforeEach(() => window.history.pushState({}, '', '/'))
@@ -49,6 +50,18 @@ describe('App', () => {
     })
     window.history.pushState({}, '', '/bookmarks/abc123')
     render(<App />)
+    expect(screen.getByText('bookmark page')).toBeInTheDocument()
+  })
+
+  it('renders the list beside BookmarkPage at /bookmarks/:id from 1024px', () => {
+    mockOnAuthStateChanged.mockImplementation((_auth, callback) => {
+      callback({ uid: 'u1' })
+      return () => {}
+    })
+    setViewportWidth(1280)
+    window.history.pushState({}, '', '/bookmarks/abc123')
+    render(<App />)
+    expect(screen.getByText('bookmarks page')).toBeInTheDocument()
     expect(screen.getByText('bookmark page')).toBeInTheDocument()
   })
 

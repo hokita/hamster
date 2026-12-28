@@ -29,9 +29,20 @@ interface PendingRead {
   settledAtFetchId: number | null
 }
 
-export default function BookmarkPage() {
+interface BookmarkPageProps {
+  inPane?: boolean
+  onChanged?: () => void
+}
+
+export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPageProps) {
   const { id } = useParams<{ id: string }>()
-  const deletion = useBookmarkDelete(id)
+  const latestOnChanged = useRef(onChanged)
+  useEffect(() => {
+    latestOnChanged.current = onChanged
+  })
+  const notifyChanged = () => latestOnChanged.current?.()
+  const deletion = useBookmarkDelete(id, notifyChanged)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [bookmark, setBookmark] = useState<Bookmark | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<LoadError | null>(null)
@@ -63,6 +74,11 @@ export default function BookmarkPage() {
     setJapaneseShownFor(null)
     setWatchedSummary(null)
   }
+
+  const shownBookmarkId = isLoading ? undefined : bookmark?.id
+  useEffect(() => {
+    if (inPane && shownBookmarkId) heading.current?.focus()
+  }, [inPane, shownBookmarkId])
 
   const latestId = useRef(id)
   useEffect(() => {
@@ -178,6 +194,7 @@ export default function BookmarkPage() {
           )
           if (!anyAdvanced) return
           setBookmark(reconciled)
+          latestOnChanged.current?.()
           if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
           if (summaryAdvanced || (labelsAdvanced && reconciled.labels)) {
             setGenerateFailed(false)
@@ -213,6 +230,7 @@ export default function BookmarkPage() {
           : previous
       )
       setWatchedSummary(summary)
+      notifyChanged()
     } catch (error) {
       if (requestedId !== latestId.current) return
       const code = errorCode(error)
@@ -223,6 +241,7 @@ export default function BookmarkPage() {
         if (refreshed.summary && refreshed.summary !== summaryBefore) {
           setBookmark(adopt(refreshed, fid))
           setWatchedSummary(refreshed.summary)
+          notifyChanged()
           return
         }
         if (code === 'video_summary_running') {
@@ -262,6 +281,7 @@ export default function BookmarkPage() {
       await api.setReadState(requestedId, isRead)
       if (readToggleToken.current === token && requestedId === latestId.current) {
         pendingRead.current = { token, isRead, settledAtFetchId: bookmarkFetchId.current }
+        notifyChanged()
         setBookmark((previous) =>
           previous && previous.id === requestedId && previous.isRead !== isRead
             ? { ...previous, isRead }
@@ -330,16 +350,18 @@ export default function BookmarkPage() {
   ]
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-6 pb-10">
-      <Link
-        to="/"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700"
-      >
-        <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-        Back to bookmarks
-      </Link>
+    <div className={inPane ? 'max-w-3xl px-8 pt-2 pb-10' : 'max-w-2xl mx-auto px-4 pt-6 pb-10'}>
+      {!inPane && (
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700"
+        >
+          <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+          Back to bookmarks
+        </Link>
+      )}
 
-      <BookmarkHeader bookmark={bookmark} />
+      <BookmarkHeader bookmark={bookmark} headingRef={heading} />
 
       <SummaryActions
         bookmark={bookmark}

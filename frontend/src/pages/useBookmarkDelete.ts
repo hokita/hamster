@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 
-export function useBookmarkDelete(id: string | undefined) {
+export function useBookmarkDelete(id: string | undefined, onDeleted?: () => void) {
   const navigate = useNavigate()
   const [isConfirming, setIsConfirming] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -29,6 +29,7 @@ export function useBookmarkDelete(id: string | undefined) {
     try {
       await api.deleteBookmark(requestedId)
       if (requestedId !== latestId.current) return
+      onDeleted?.()
       navigate('/', { replace: true })
     } catch {
       if (requestedId !== latestId.current) return
