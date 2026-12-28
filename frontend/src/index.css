@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+@theme {
+  --spacing-list-column: 400px;
+}
+
 *,
 *::before,
 *::after {

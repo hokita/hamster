@@ -29,6 +29,9 @@ PRs #80â€“#84 merged after the page's as-is capture and covered part of steps 1â
 | Step 4 mock: selected row in light gray | Selected row in `amber-50` | Gray-500 row text on `gray-100` measured 4.39:1, below the 4.5:1 floor (`contrast.spec.ts`) |
 | Step 4: one primary per view with Add bookmark in the list | Add bookmark is filled only while no bookmark is open; with one open, Listen (or Generate summary) is the view's filled button | Both columns share one view from 1024px (`primary-action.spec.ts`) |
 | Step 4: "Back to list" | Kept the existing name "Back to bookmarks", shown only below 1024px | Same accessible name the specs and users already know |
+| Step 5 mock: phone bar with back, play, forward and speed only | Kept Previous and Close (desktop) and Next (every width) | Every feature is kept; the phone already hid Previous and Close before this plan |
+| Step 5: round Play/Pause exception in `radius.ts` | Kept | The button stays round (outlined), as in the mock, so it is not a 6px control |
+| Step 5: unit test for the title wrap | e2e test at 390px (`read-aloud.spec.ts`) | jsdom does not lay out text, so only a browser can count lines |
 
 ## Global Constraints
 
@@ -113,9 +116,9 @@ Every icon-only `<button>` uses `<Button variant="icon">`. The variant is one 40
 
 **Files:** `components/PlayerBar.tsx`, `components/PlayerBar.test.tsx`, `e2e/tests/read-aloud.spec.ts`.
 
-- [ ] Failing tests: `the now-playing title wraps to two lines`; `play/pause is outlined, so the screen keeps one filled button` (`primary-action.spec.ts` with the player open on the bookmark page); `speed is reachable on a phone`.
-- [ ] Same layout on desktop and phone. Remove the radius exception for the round Play/Pause from `e2e/fixtures/radius.ts` if it becomes a 6px button.
-- [ ] Player screenshots after Play unread, desktop and phone. Run all checks.
+- [x] Failing tests: `the now-playing title wraps to two lines`; `play/pause is outlined, so the screen keeps one filled button` (`primary-action.spec.ts` with the player open on the bookmark page); `speed is reachable on a phone`.
+- [x] Same layout on desktop and phone. Remove the radius exception for the round Play/Pause from `e2e/fixtures/radius.ts` if it becomes a 6px button.
+- [x] Player screenshots after Play unread, desktop and phone. Run all checks.
 
 ## Rollback
 

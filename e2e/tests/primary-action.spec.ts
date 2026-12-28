@@ -24,12 +24,24 @@ test.describe('one primary action per view', () => {
     const bar = page.getByRole('region', { name: 'Audio player' })
     await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
     expect(await enabledFilledButtons(page.locator('body'))).toEqual(['Add bookmark'])
+  })
 
-    const background = (name: string) =>
-      page
-        .getByRole('button', { name, exact: true })
-        .evaluate((button) => getComputedStyle(button).backgroundColor)
-    expect(await background('Pause')).toBe(await background('Add bookmark'))
+  test('the bookmark page fills only its Listen/Pause button while the player plays it', async ({
+    page,
+  }) => {
+    const id = await seedBookmark({
+      url: 'https://first.example.com/',
+      title: 'First article',
+      summary: 'The first summary.',
+    })
+    await signIn(page)
+    await page.goto(`/bookmarks/${id}`)
+    await page.getByRole('button', { name: 'Listen', exact: true }).click()
+    const bar = page.getByRole('region', { name: 'Audio player' })
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+
+    expect(await enabledFilledButtons(page.locator('body'))).toEqual(['Pause'])
+    expect(await enabledFilledButtons(bar)).toEqual([])
   })
 
   test('the bookmark page fills only Listen, also with a question typed', async ({ page }) => {

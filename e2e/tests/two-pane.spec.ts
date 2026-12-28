@@ -108,4 +108,20 @@ test.describe('two-pane layout from 1024px', () => {
     await expect(pane(page).getByText('Summary of article 2.')).toBeVisible()
     await expect(row(page, 2)).toHaveAttribute('aria-current', 'page')
   })
+
+  test('the player bar lines its title up with the list and its controls with the pane', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: /Play unread/ }).click()
+    const bar = page.getByRole('region', { name: 'Audio player' })
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+
+    const listBox = await list(page).boundingBox()
+    const titleBox = await bar.getByText(`Article number ${COUNT}`).boundingBox()
+    const backBox = await bar.getByRole('button', { name: /^Back \d+ seconds$/ }).boundingBox()
+    if (!listBox || !titleBox || !backBox) throw new Error('missing layout box')
+    expect(titleBox.x).toBeLessThan(listBox.x + 24)
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(listBox.x + listBox.width)
+    expect(backBox.x).toBeGreaterThanOrEqual(listBox.x + listBox.width)
+  })
 })
