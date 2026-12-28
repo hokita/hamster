@@ -25,7 +25,7 @@ export default function Inbox() {
   if (!isWide) return selectedId ? <BookmarkPage /> : <BookmarksPage />
 
   return (
-    <div className="grid grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[var(--spacing-list-column)_minmax(0,1fr)]">
       <section
         aria-label="Bookmarks"
         className="sticky top-0 h-dvh overflow-y-auto border-r border-gray-200 pb-28"

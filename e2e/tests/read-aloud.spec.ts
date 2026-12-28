@@ -58,4 +58,33 @@ test.describe('read-aloud', () => {
     await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
     expect(await page.locator('audio').count()).toBe(1)
   })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test('wraps a long title to two lines and keeps speed in reach', async ({ page }) => {
+      await seedBookmark({
+        url: 'https://vercel.example.com/isr',
+        title: 'Incremental static regeneration, explained for teams shipping large sites',
+        summary: 'A summary to play.',
+      })
+      await signIn(page)
+      await page.getByRole('button', { name: /Play unread/ }).click()
+      const bar = page.getByRole('region', { name: 'Audio player' })
+      await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+
+      const title = bar.getByText(/^Incremental static regeneration/)
+      const lines = await title.evaluate(
+        (element) =>
+          element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight)
+      )
+      expect(Math.round(lines)).toBe(2)
+      await expect(title).toHaveText(
+        'Incremental static regeneration, explained for teams shipping large sites'
+      )
+
+      await bar.getByRole('button', { name: 'Speed 1×' }).click()
+      await expect(bar.getByRole('button', { name: /^Speed 1\.\d+×$/ })).toBeVisible()
+    })
+  })
 })

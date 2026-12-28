@@ -16,7 +16,6 @@ export function enabledFilledButtons(scope: Locator): Promise<string[]> {
     }
     return [...root.querySelectorAll('button')]
       .filter((button) => !button.disabled && button.getBoundingClientRect().width > 0)
-      .filter((button) => !button.closest('[role="region"][aria-label="Audio player"]'))
       .filter((button) => isFilled(getComputedStyle(button).backgroundColor))
       .map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim() ?? '')
   })

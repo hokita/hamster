@@ -49,7 +49,7 @@ export default function PlayerBar() {
         aria-label="Audio player"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="max-w-2xl mx-auto px-4 pt-2 pb-3">
+        <div className="max-w-2xl mx-auto px-4 pt-2 pb-3 lg:mx-0 lg:max-w-none">
           <div
             role="progressbar"
             aria-label="Playback position"
@@ -61,8 +61,8 @@ export default function PlayerBar() {
             <div className="h-1 rounded-full bg-amber-700" style={{ width: `${percent}%` }} />
           </div>
           <div className="mt-2 flex items-center gap-1 sm:gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="m-0 truncate text-sm font-medium text-gray-900">
+            <div className="min-w-0 flex-1 lg:w-[calc(var(--spacing-list-column)-1.5rem)] lg:flex-none">
+              <p className="m-0 line-clamp-2 break-words text-sm font-medium text-gray-900">
                 {player.current.title}
               </p>
               <p
@@ -90,7 +90,7 @@ export default function PlayerBar() {
                 aria-label={isPlaying ? 'Pause' : 'Play'}
                 onClick={player.toggle}
                 disabled={!canControl}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border-2 border-amber-700 bg-white text-amber-700 hover:bg-amber-50 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
                 <FontAwesomeIcon
                   icon={player.status === 'loading' ? faSpinner : isPlaying ? faPause : faPlay}

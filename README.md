@@ -156,7 +156,9 @@ bookmark that has a summary, newest first; the ▶ on a row starts the queue the
 a bookmark's page reads that one summary in the language the page shows (Japanese uses the stored
 translation of an English summary). The player stays at the bottom of the screen across pages and
 keeps going with the phone locked, with play/pause, ±15/30 s, next and speed on the lock screen. When
-an item ends it is marked read, and the next one starts.
+an item ends it is marked read, and the next one starts. Its title wraps to two lines, and its round
+play/pause button is outlined, so each screen keeps one filled button. From 1024px the bar spans the
+window: the title sits over the list column and the controls start at the pane.
 
 The backend turns the summary into plain text (headings end with "." or "。", bullets, bold and
 tables are dropped), splits it into chunks of at most 1,500 bytes and sends them to Cloud
