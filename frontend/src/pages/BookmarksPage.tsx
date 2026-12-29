@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { signOut } from 'firebase/auth'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlay, faRightFromBracket, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import { faPlay, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
 import { auth } from '../firebase'
 import { api } from '../api'
 import type { Bookmark } from '../api'
@@ -14,6 +14,7 @@ import UsageMeter from '../components/UsageMeter'
 import ErrorBanner from '../components/ErrorBanner'
 import { listHeading, type ReadFilter } from '../listHeading'
 import Button from '../components/Button'
+import LoadingStatus from '../components/LoadingStatus'
 import SegmentedControl from '../components/SegmentedControl'
 
 const FILTERS: { value: ReadFilter; label: string }[] = [
@@ -103,31 +104,8 @@ export default function BookmarksPage({
   }, [])
 
   useEffect(() => {
-    const id = ++requestId.current
-    const fid = ++fetchId.current
-    let cancelled = false
-    api
-      .listBookmarks()
-      .then((result) => {
-        if (cancelled) return
-        if (fid === fetchId.current) {
-          setBookmarks(withPendingReadStates(result, pendingReadStates.current, fid))
-          setHasLoadedOnce(true)
-        }
-        if (id === requestId.current) setError(null)
-      })
-      .catch(() => {
-        if (cancelled || id !== requestId.current) return
-        setError(LOAD_ERROR)
-      })
-      .finally(() => {
-        if (cancelled || fid !== fetchId.current) return
-        setIsLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    void refresh()
+  }, [refresh])
 
   useEffect(() => {
     if (changeCount > 0) void refresh({ background: true })
@@ -249,13 +227,7 @@ export default function BookmarksPage({
         )}
       </div>
       {isLoading ? (
-        <div
-          role="status"
-          aria-label="Loading bookmarks"
-          className="flex justify-center py-10 text-gray-500"
-        >
-          <FontAwesomeIcon icon={faSpinner} spin size="lg" aria-hidden="true" />
-        </div>
+        <LoadingStatus label="Loading bookmarks" />
       ) : (
         !(error && !hasLoadedOnce) && (
           <BookmarkList

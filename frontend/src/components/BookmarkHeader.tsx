@@ -3,14 +3,7 @@ import { faArrowUpRightFromSquare } from '@fortawesome/free-solid-svg-icons'
 import type { RefObject } from 'react'
 import type { Bookmark } from '../api'
 import { formatRelativeTime } from '../relativeTime'
-
-function hostnameOf(url: string): string | null {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return null
-  }
-}
+import { hostnameOf } from '../hostname'
 
 interface BookmarkHeaderProps {
   bookmark: Bookmark
