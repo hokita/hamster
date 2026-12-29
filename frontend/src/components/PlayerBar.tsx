@@ -43,7 +43,7 @@ export default function PlayerBar() {
 
   return (
     <>
-      <div aria-hidden="true" className="h-28" />
+      <div aria-hidden="true" className="h-28 lg:hidden" />
       <div
         role="region"
         aria-label="Audio player"

@@ -130,6 +130,20 @@ test.describe('two-pane layout from 1024px', () => {
     expect(ask.y + ask.height).toBeLessThanOrEqual(barBox.y)
   })
 
+  test('the page itself does not scroll while audio plays, so the top bar stays put', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: /Play unread/ }).click()
+    await expect(
+      page.getByRole('region', { name: 'Audio player' }).getByRole('button', { name: 'Pause' })
+    ).toBeVisible()
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+
   test('a bookmark URL renders the pane when wide and the full page when narrow', async ({
     page,
   }) => {
