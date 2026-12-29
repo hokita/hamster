@@ -22,26 +22,49 @@ function speechLine(line: string): string {
 const FENCED_BLOCK =
   /^\s*(?:(`{3,})[^`\n]*\n[\s\S]*?^\s*\1`*|(~{3,})[^\n]*\n[\s\S]*?^\s*\2~*)\s*$/gm
 
-const TABLE_DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/
+const DELIMITER_CELL = /^\s*:?-+:?\s*$/
 
 const BLOCK_START = /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|`{3}|~{3})/
 
-function isTableLine(line: string): boolean {
-  return line.trim().startsWith('|')
+function tableCells(line: string): string[] {
+  const row = line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+  return row.split(/(?<!\\)\|/)
+}
+
+function isDelimiterRow(line: string): boolean {
+  return line.includes('|') && tableCells(line).every((cell) => DELIMITER_CELL.test(cell))
+}
+
+function startsTable(header: string, delimiter: string | undefined): boolean {
+  return (
+    delimiter !== undefined &&
+    !BLOCK_START.test(header) &&
+    !BLOCK_START.test(delimiter) &&
+    isDelimiterRow(delimiter) &&
+    tableCells(header).length === tableCells(delimiter).length
+  )
 }
 
 function continuesTable(line: string): boolean {
-  return line.includes('|') && !BLOCK_START.test(line)
+  return line.trim() !== '' && !BLOCK_START.test(line)
 }
 
 function withoutTables(lines: string[]): string[] {
-  const delimiter = lines.findIndex((line) => TABLE_DELIMITER_ROW.test(line))
-  if (delimiter < 1 || !lines[delimiter - 1].includes('|')) {
-    return lines.filter((line) => !isTableLine(line))
+  const kept: string[] = []
+  let index = 0
+  while (index < lines.length) {
+    if (startsTable(lines[index], lines[index + 1])) {
+      index += 2
+      while (index < lines.length && continuesTable(lines[index])) index++
+    } else {
+      kept.push(lines[index])
+      index++
+    }
   }
-  let end = delimiter + 1
-  while (end < lines.length && continuesTable(lines[end])) end++
-  return withoutTables([...lines.slice(0, delimiter - 1), ...lines.slice(end)])
+  return kept
 }
 
 export const MAX_SPEECH_SENTENCE_CHARS = 80

@@ -36,6 +36,30 @@ describe('toSpeechText', () => {
     ).toBe('Intro.\n\nEnd.')
   })
 
+  it('drops a one-column table', () => {
+    expect(toSpeechText('Intro.\n\n| a |\n| --- |\n| 1 |\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
+  it('keeps a header and delimiter row whose cell counts differ', () => {
+    expect(toSpeechText('Pros | cons | notes\n--- | ---')).toBe('Pros | cons | notes\n--- | ---')
+  })
+
+  it('drops a table that follows a rejected delimiter row in the same block', () => {
+    expect(toSpeechText('Summary\n---|---\nTier | Approvals\n--- | ---\nLow | None')).toBe(
+      'Summary\n---|---'
+    )
+  })
+
+  it('keeps a line that starts with a pipe when no delimiter row follows it', () => {
+    expect(toSpeechText('| Not a table, just a pipe.')).toBe('| Not a table, just a pipe.')
+  })
+
+  it('drops a table row without a pipe that directly follows the table', () => {
+    expect(toSpeechText('Intro.\n\na | b\n--- | ---\n1 | 2\nlast row\n\nEnd.')).toBe(
+      'Intro.\n\nEnd.'
+    )
+  })
+
   it('drops a fenced diagram or code block, blank lines included', () => {
     expect(
       toSpeechText('Intro.\n\n```mermaid\nflowchart LR\n\n  A[Review] --> B{Tier}\n```\n\nEnd.')
