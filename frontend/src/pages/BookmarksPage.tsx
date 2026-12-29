@@ -186,13 +186,12 @@ export default function BookmarksPage({
     })
   }
 
-  const items = Array.isArray(bookmarks) ? bookmarks : []
-  const visible = items.filter((bookmark) => matchesFilter(bookmark, filter))
+  const visible = bookmarks.filter((bookmark) => matchesFilter(bookmark, filter))
   const canListen = audioEnabled && player !== null
-  const unreadCount = canListen ? buildUnreadQueue(items).items.length : 0
+  const unreadCount = canListen ? buildUnreadQueue(bookmarks).items.length : 0
 
   useEffect(() => {
-    latestBookmarks.current = items
+    latestBookmarks.current = bookmarks
     latestMarkRead.current = markRead
   })
 
@@ -209,7 +208,7 @@ export default function BookmarksPage({
 
   function playFrom(startId?: string) {
     if (!player) return
-    const { items: queue, start } = buildUnreadQueue(items, startId)
+    const { items: queue, start } = buildUnreadQueue(bookmarks, startId)
     if (queue.length > 0) player.playQueue(queue, start)
   }
 
@@ -263,7 +262,7 @@ export default function BookmarksPage({
             bookmarks={visible}
             summarizingIds={summarizingIds}
             onPlay={canListen ? (id) => playFrom(id) : undefined}
-            emptyMessage={items.length > 0 ? EMPTY_MESSAGES[filter] : undefined}
+            emptyMessage={bookmarks.length > 0 ? EMPTY_MESSAGES[filter] : undefined}
           />
         )
       )}

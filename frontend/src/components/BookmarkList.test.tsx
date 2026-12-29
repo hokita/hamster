@@ -83,11 +83,6 @@ describe('BookmarkList', () => {
     expect(links[0]).toHaveAccessibleName(expect.stringContaining('example.com'))
     expect(links[1]).toHaveAccessibleName(expect.stringContaining('other.com'))
   })
-
-  it('renders the empty state instead of throwing when bookmarks is not an array', () => {
-    expect(() => renderList({ bookmarks: null as unknown as typeof bookmarks })).not.toThrow()
-    expect(screen.getByText('No bookmarks yet — paste a URL above to add one.')).toBeInTheDocument()
-  })
 })
 
 describe('BookmarkList favicons', () => {

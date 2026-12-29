@@ -1,4 +1,12 @@
 import { auth } from './firebase'
+import {
+  parseAnswer,
+  parseAudioResult,
+  parseBookmark,
+  parseBookmarks,
+  parseGenerated,
+  parseUsageSummary,
+} from './apiParse'
 
 export interface Bookmark {
   id: string
@@ -77,7 +85,12 @@ export interface ChatMessage {
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+function errorCode(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('code' in body)) return undefined
+  return typeof body.code === 'string' ? body.code : undefined
+}
+
+async function send(path: string, options?: RequestInit): Promise<Response> {
   const token = await auth.currentUser?.getIdToken()
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
@@ -88,48 +101,55 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     },
   })
   if (!res.ok) {
-    const body = await res.json().catch(() => null)
-    const code: string | undefined = typeof body?.code === 'string' ? body.code : undefined
-    throw new ApiError(res.status, code, body ?? undefined)
+    const body: unknown = await res.json().catch(() => null)
+    throw new ApiError(res.status, errorCode(body), body ?? undefined)
   }
-  if (res.status === 204) return undefined as T
-  return res.json()
+  return res
+}
+
+async function request<T>(
+  path: string,
+  parse: (value: unknown) => T,
+  options?: RequestInit
+): Promise<T> {
+  const res = await send(path, options)
+  const body: unknown = await res.json()
+  return parse(body)
+}
+
+async function requestVoid(path: string, options?: RequestInit): Promise<void> {
+  await send(path, options)
 }
 
 export const api = {
-  listBookmarks: () => request<Bookmark[]>('/api/bookmarks'),
+  listBookmarks: () => request('/api/bookmarks', parseBookmarks),
   createBookmark: (bookmark: { url: string }) =>
-    request<Bookmark>('/api/bookmarks', {
+    request('/api/bookmarks', parseBookmark, {
       method: 'POST',
       body: JSON.stringify(bookmark),
     }),
-  getBookmark: (id: string) => request<Bookmark>(`/api/bookmarks/${id}`),
-  deleteBookmark: (id: string) => request<void>(`/api/bookmarks/${id}`, { method: 'DELETE' }),
+  getBookmark: (id: string) => request(`/api/bookmarks/${id}`, parseBookmark),
+  deleteBookmark: (id: string) => requestVoid(`/api/bookmarks/${id}`, { method: 'DELETE' }),
   setReadState: (id: string, isRead: boolean) =>
-    request<void>(`/api/bookmarks/${id}/read`, {
+    requestVoid(`/api/bookmarks/${id}/read`, {
       method: 'PUT',
       body: JSON.stringify({ isRead }),
     }),
   generateSummary: (id: string) =>
-    request<{ summary: string; shortSummary?: string; labels?: string[] }>(
-      `/api/bookmarks/${id}/summary`,
-      {
-        method: 'POST',
-      }
-    ),
+    request(`/api/bookmarks/${id}/summary`, parseGenerated, { method: 'POST' }),
   createAudio: (id: string, lang: SpeechLang, options?: { savedOnly?: boolean }) =>
-    request<AudioResult>(`/api/bookmarks/${id}/audio`, {
+    request(`/api/bookmarks/${id}/audio`, parseAudioResult, {
       method: 'POST',
       body: JSON.stringify({ lang, ...(options?.savedOnly ? { savedOnly: true } : {}) }),
     }),
-  getTtsUsage: () => request<UsageSummary>('/api/tts/usage'),
+  getTtsUsage: () => request('/api/tts/usage', parseUsageSummary),
   updateTtsSettings: (settings: { hardStop?: boolean; allowPaidThisMonth?: boolean }) =>
-    request<UsageSummary>('/api/tts/settings', {
+    request('/api/tts/settings', parseUsageSummary, {
       method: 'PUT',
       body: JSON.stringify(settings),
     }),
   askQuestion: (id: string, messages: ChatMessage[]) =>
-    request<{ answer: string }>(`/api/bookmarks/${id}/chat`, {
+    request(`/api/bookmarks/${id}/chat`, parseAnswer, {
       method: 'POST',
       body: JSON.stringify({ messages }),
     }),

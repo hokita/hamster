@@ -14,8 +14,8 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { signOut } from 'firebase/auth'
 import { api } from '../api'
-import type { Bookmark } from '../api'
 import BookmarksPage from './BookmarksPage'
+import { ResponseShapeError } from '../apiParse'
 import { makeBookmark } from '../testing/fixtures'
 
 const LOAD_ERROR = "Couldn't load your bookmarks. Check your connection, then retry."
@@ -882,22 +882,13 @@ describe('BookmarksPage empty library under a filter', () => {
 describe('BookmarksPage malformed list response', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('renders the empty state when the API resolves with something that is not a list', async () => {
-    vi.mocked(api.listBookmarks).mockResolvedValue({ oops: true } as unknown as Bookmark[])
+  it('shows the load error with Retry when the list response has the wrong shape', async () => {
+    vi.mocked(api.listBookmarks).mockRejectedValue(new ResponseShapeError('bookmarks'))
     renderPage()
 
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(
-      await screen.findByText('No bookmarks yet — paste a URL above to add one.')
-    ).toBeInTheDocument()
-  })
-
-  it('still filters without throwing on a malformed list', async () => {
-    vi.mocked(api.listBookmarks).mockResolvedValue({ oops: true } as unknown as Bookmark[])
-    renderPage()
-    await screen.findByText('No bookmarks yet — paste a URL above to add one.')
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }))
-
-    expect(screen.getByText('No bookmarks yet — paste a URL above to add one.')).toBeInTheDocument()
+      screen.queryByText('No bookmarks yet — paste a URL above to add one.')
+    ).not.toBeInTheDocument()
   })
 })

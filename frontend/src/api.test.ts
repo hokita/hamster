@@ -5,6 +5,7 @@ vi.mock('./firebase', () => ({
 }))
 
 import { api, ApiError } from './api'
+import { ResponseShapeError } from './apiParse'
 
 const mockFetch = vi.fn()
 vi.stubGlobal('fetch', mockFetch)
@@ -22,7 +23,13 @@ describe('api.listBookmarks', () => {
     mockFetch.mockResolvedValue({
       ok: true,
       json: async () => [
-        { id: '1', url: 'https://example.com', title: 'Example', createdAt: '2024-01-01' },
+        {
+          id: '1',
+          url: 'https://example.com',
+          title: 'Example',
+          isRead: false,
+          createdAt: '2024-01-01',
+        },
       ],
     })
     const result = await api.listBookmarks()
@@ -39,6 +46,11 @@ describe('api.listBookmarks', () => {
     mockFetch.mockResolvedValue({ ok: false, status: 500, json: emptyBody })
     await expect(api.listBookmarks()).rejects.toThrow('API error: 500')
   })
+
+  it('rejects a body that is not a list of bookmarks', async () => {
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ oops: true }) })
+    await expect(api.listBookmarks()).rejects.toBeInstanceOf(ResponseShapeError)
+  })
 })
 
 describe('api.createBookmark', () => {
@@ -49,6 +61,7 @@ describe('api.createBookmark', () => {
         id: '1',
         url: 'https://example.com',
         title: 'Example',
+        isRead: false,
         createdAt: '2024-01-01',
       }),
     })
@@ -73,6 +86,7 @@ describe('api.getBookmark', () => {
         url: 'https://example.com',
         title: 'Example',
         summary: 'A summary.',
+        isRead: false,
         createdAt: '2024-01-01',
       }),
     })
@@ -246,7 +260,15 @@ describe('api.createAudio', () => {
   })
 
   it('asks for saved audio only when told to', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: async () => ({}) })
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        url: 'https://a/b.mp3',
+        durationSec: 3,
+        expiresAt: '2026-01-01',
+        usage,
+      }),
+    })
     await api.createAudio('b1', 'en', { savedOnly: true })
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining('/api/bookmarks/b1/audio'),
