@@ -207,9 +207,7 @@ describe('takeSummarySlot', () => {
     expect(third.retryAfterSeconds).toBeGreaterThanOrEqual(1)
     expect(third.retryAfterSeconds).toBeLessThanOrEqual(60)
     const usage = await getFirestore().collection('usage').doc('mcpSummaries').get()
-    const startedAt = usage.data()?.startedAt as unknown[]
-    expect(startedAt).toHaveLength(2)
-    for (const entry of startedAt) expect(entry).toBeInstanceOf(Timestamp)
+    expect(usage.data()?.startedAt).toEqual([expect.any(Timestamp), expect.any(Timestamp)])
   })
 })
 

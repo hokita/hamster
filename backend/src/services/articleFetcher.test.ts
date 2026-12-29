@@ -8,31 +8,19 @@ vi.mock('./safeFetch', async () => {
 import { fetchAllowedUrl } from './safeFetch'
 import { fetchArticleText } from './articleFetcher'
 
-function htmlResponse(html: string, contentType = 'text/html; charset=utf-8', status = 200) {
-  const bytes = new TextEncoder().encode(html)
-  let sent = false
-  return {
-    status,
-    headers: {
-      get: (name: string) => (name.toLowerCase() === 'content-type' ? contentType : null),
-    },
-    body: {
-      cancel: vi.fn(async () => {}),
-      getReader: () => ({
-        read: async () => {
-          if (sent) return { done: true, value: undefined }
-          sent = true
-          return { done: false, value: bytes }
-        },
-        cancel: async () => {},
-      }),
-    },
-  }
+const HTML = 'text/html; charset=utf-8'
+
+function htmlResponse(
+  body: string | ReadableStream<Uint8Array> | null,
+  contentType = HTML,
+  status = 200
+) {
+  return new Response(body, { status, headers: { 'content-type': contentType } })
 }
 
 function allow(html: string, contentType?: string, status?: number) {
   vi.mocked(fetchAllowedUrl).mockResolvedValue({
-    response: htmlResponse(html, contentType, status) as unknown as Response,
+    response: htmlResponse(html === '' ? null : html, contentType, status),
     finalUrl: 'https://example.com',
   })
 }
@@ -41,13 +29,18 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('fetchArticleText', () => {
   it('cancels the body of a rejected article response', async () => {
-    const response = htmlResponse('<p>Forbidden</p>', undefined, 403)
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('<p>Forbidden</p>'))
+      },
+    })
+    const cancel = vi.spyOn(body, 'cancel')
     vi.mocked(fetchAllowedUrl).mockResolvedValue({
-      response: response as unknown as Response,
+      response: htmlResponse(body, HTML, 403),
       finalUrl: 'https://example.com',
     })
     await expect(fetchArticleText('https://example.com')).resolves.toBeNull()
-    expect(response.body.cancel).toHaveBeenCalledTimes(1)
+    expect(cancel).toHaveBeenCalledTimes(1)
   })
 
   it('falls back to the matching Medium RSS article when the page is blocked', async () => {
@@ -110,24 +103,15 @@ describe('fetchArticleText', () => {
       '<body><p>Delivered before the deadline</p><div class="rest'
     )
     let calls = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        calls++
+        if (calls === 1) controller.enqueue(bytes)
+        else controller.error(new DOMException('The operation was aborted.', 'AbortError'))
+      },
+    })
     vi.mocked(fetchAllowedUrl).mockResolvedValue({
-      response: {
-        status: 200,
-        headers: {
-          get: (name: string) =>
-            name.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8' : null,
-        },
-        body: {
-          getReader: () => ({
-            read: async () => {
-              calls++
-              if (calls === 1) return { done: false, value: bytes }
-              throw new DOMException('The operation was aborted.', 'AbortError')
-            },
-            cancel: async () => {},
-          }),
-        },
-      } as unknown as Response,
+      response: htmlResponse(body),
       finalUrl: 'https://example.com',
     })
     await expect(fetchArticleText('https://example.com')).resolves.toBe(

@@ -6,7 +6,11 @@ const mockOrderBy = vi.fn(() => ({ get: mockGet }))
 const mockDocGet = vi.fn()
 const mockUpdate = vi.fn()
 const mockDelete = vi.fn()
-const mockDoc = vi.fn(() => ({ get: mockDocGet, update: mockUpdate, delete: mockDelete }))
+const mockDoc = vi.fn<(id: string) => object>(() => ({
+  get: mockDocGet,
+  update: mockUpdate,
+  delete: mockDelete,
+}))
 const mockSelect = vi.fn(() => ({ get: mockGet }))
 const mockCollection = vi.fn((name: string) => ({
   orderBy: mockOrderBy,

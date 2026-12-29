@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, it, expect } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import BookmarkList from './BookmarkList'
+import { makeBookmark } from '../testing/fixtures'
 
 const bookmarks = [
   {
@@ -63,18 +64,18 @@ describe('BookmarkList', () => {
 
   it('gives two same-titled bookmarks from different domains distinguishable accessible names', () => {
     const sameTitleDifferentDomains = [
-      {
+      makeBookmark({
         id: '1',
         url: 'https://example.com',
         title: 'Same Title',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
-      {
+      }),
+      makeBookmark({
         id: '2',
         url: 'https://other.com',
         title: 'Same Title',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ]
     renderList({ bookmarks: sameTitleDifferentDomains })
     const links = screen.getAllByRole('link', { name: /Same Title/ })
@@ -207,13 +208,13 @@ describe('labels', () => {
   it('renders each label as a chip under the title', () => {
     renderList({
       bookmarks: [
-        {
+        makeBookmark({
           id: '1',
           url: 'https://example.com',
           title: 'Example',
           labels: ['typescript', 'testing'],
           createdAt: new Date().toISOString(),
-        },
+        }),
       ],
     })
     expect(screen.getByText('typescript')).toBeInTheDocument()
@@ -223,12 +224,12 @@ describe('labels', () => {
   it('renders no chips for a bookmark without labels', () => {
     renderList({
       bookmarks: [
-        {
+        makeBookmark({
           id: '1',
           url: 'https://example.com',
           title: 'Example',
           createdAt: new Date().toISOString(),
-        },
+        }),
       ],
     })
     expect(screen.queryByTestId('bookmark-labels')).not.toBeInTheDocument()

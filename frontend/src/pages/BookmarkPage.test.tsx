@@ -12,7 +12,7 @@ vi.mock('../api', () => ({
   },
 }))
 
-import { api } from '../api'
+import { api, type Bookmark } from '../api'
 import BookmarkPage from './BookmarkPage'
 
 const bookmark = {
