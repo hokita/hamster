@@ -47,7 +47,7 @@ function buildContents(summary: string): string {
   ].join('\n')
 }
 
-export async function translate(summary: string): Promise<string> {
+export async function translate(summary: string, model: string = MODEL): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new TranslatorUnavailableError()
 
@@ -55,7 +55,7 @@ export async function translate(summary: string): Promise<string> {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const response = await withSignal(
     ai.models.generateContent({
-      model: MODEL,
+      model,
       contents: buildContents(summary),
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,

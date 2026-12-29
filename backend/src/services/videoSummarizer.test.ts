@@ -17,6 +17,7 @@ vi.mock('@google/genai', async () => {
     ThinkingLevel: actual.ThinkingLevel,
     MediaResolution: actual.MediaResolution,
     MediaModality: actual.MediaModality,
+    MediaProcessing: actual.MediaProcessing,
     Type: actual.Type,
   }
 })
@@ -31,6 +32,7 @@ import {
   MAX_TRANSCRIPT_CHARS,
 } from './videoSummarizer'
 import { SummarizerUnavailableError } from './summarizer'
+import { MediaProcessing } from '@google/genai'
 
 const VIDEO_ID = 'O_zcc6Xl12g'
 const DURATION = 1050
@@ -349,5 +351,24 @@ describe('watchVideo', () => {
     expect(mockClientOptions).toHaveBeenCalledWith(
       expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
     )
+  })
+
+  it('calls the model and media processing it is given, for side-by-side comparison runs', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION, {
+      model: 'gemini-helium',
+      mediaProcessing: MediaProcessing.STATIC,
+    })
+    const params = mockGenerateContentStream.mock.calls[0][0]
+    expect(params.model).toBe('gemini-helium')
+    expect(params.contents[0].parts[0].mediaProcessing).toBe('STATIC')
+  })
+
+  it('leaves media processing to the model when none is given', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(
+      mockGenerateContentStream.mock.calls[0][0].contents[0].parts[0].mediaProcessing
+    ).toBeUndefined()
   })
 })

@@ -120,7 +120,8 @@ function buildContents(title: string, text: string, source: ContentSource): stri
 export async function summarize(
   title: string,
   text: string,
-  source: ContentSource = 'page'
+  source: ContentSource = 'page',
+  model: string = MODEL
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
@@ -129,7 +130,7 @@ export async function summarize(
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const response = await withSignal(
     ai.models.generateContent({
-      model: MODEL,
+      model,
       contents: buildContents(title, text, source),
       config: {
         systemInstruction: buildSystemInstruction(source),

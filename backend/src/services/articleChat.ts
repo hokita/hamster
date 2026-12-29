@@ -83,7 +83,8 @@ export async function answerQuestion(
   title: string,
   text: string | null,
   messages: ChatMessage[],
-  source: ContentSource = 'page'
+  source: ContentSource = 'page',
+  model: string = MODEL
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new ChatUnavailableError()
@@ -93,7 +94,7 @@ export async function answerQuestion(
   const [firstMessage, ...laterMessages] = messages
   const response = await withSignal(
     ai.models.generateContent({
-      model: MODEL,
+      model,
       contents: [
         {
           role: 'user',

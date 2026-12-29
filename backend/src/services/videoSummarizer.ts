@@ -1,6 +1,7 @@
 import {
   MediaModality,
   MediaResolution,
+  type MediaProcessing,
   ThinkingLevel,
   Type,
   type GenerateContentResponse,
@@ -36,6 +37,11 @@ export class VideoNoContentError extends Error {
     super(message)
     this.name = 'VideoNoContentError'
   }
+}
+
+export interface VideoWatchOptions {
+  model?: string
+  mediaProcessing?: MediaProcessing
 }
 
 export interface VideoWatchResult {
@@ -161,7 +167,8 @@ function tokensFor(
 export async function watchVideo(
   videoId: string,
   title: string,
-  durationSeconds: number
+  durationSeconds: number,
+  { model = VIDEO_MODEL, mediaProcessing }: VideoWatchOptions = {}
 ): Promise<VideoWatchResult> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
@@ -173,7 +180,7 @@ export async function watchVideo(
     (async () =>
       collect(
         await ai.models.generateContentStream({
-          model: VIDEO_MODEL,
+          model,
           contents: [
             {
               role: 'user',
@@ -181,6 +188,7 @@ export async function watchVideo(
                 {
                   fileData: { fileUri: canonicalVideoUrl(videoId) },
                   videoMetadata: { endOffset: END_OFFSET },
+                  mediaProcessing,
                 },
                 { text: buildTitlePart(title) },
               ],

@@ -285,4 +285,10 @@ describe('summarize', () => {
       expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
     )
   })
+
+  it('calls the model it is given, for side-by-side comparison runs', async () => {
+    mockGenerateContent.mockResolvedValue({ text: 'ok' })
+    await summarize('Title', 'Article body', 'page', 'gemini-helium')
+    expect(mockGenerateContent.mock.calls[0][0].model).toBe('gemini-helium')
+  })
 })
