@@ -29,7 +29,7 @@ export default function ReadToggleButton({
     <Button
       onClick={() => onToggle(!isRead)}
       disabled={isPending}
-      aria-label={`Mark ${label} as ${action}`}
+      aria-label={`Mark as ${action}: ${label}`}
     >
       {icon}
       {`Mark as ${action}`}

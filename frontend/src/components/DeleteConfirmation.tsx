@@ -33,12 +33,7 @@ export default function DeleteConfirmation({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-gray-700">Delete this bookmark?</span>
-      <Button
-        variant="danger"
-        size="md"
-        onClick={onConfirm}
-        aria-label={`Confirm deleting ${label}`}
-      >
+      <Button variant="danger" size="md" onClick={onConfirm} aria-label={`Delete ${label}`}>
         Delete
       </Button>
       <Button ref={cancel} size="md" onClick={onCancel} aria-label={`Cancel deleting ${label}`}>
