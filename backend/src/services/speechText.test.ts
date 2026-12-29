@@ -52,6 +52,16 @@ describe('toSpeechText', () => {
     expect(toSpeechText('Intro.\n\n```\ncode\n~~~\nstill code\n```\n\nEnd.')).toBe('Intro.\n\nEnd.')
   })
 
+  it('keeps a paragraph that opens with inline triple backticks', () => {
+    expect(toSpeechText('```npm ci``` installs.\n\nMiddle.\n\n```\ncode\n```\n\nEnd.')).toBe(
+      '```npm ci``` installs.\n\nMiddle.\n\nEnd.'
+    )
+  })
+
+  it('drops a tilde fence whose info string contains a backtick', () => {
+    expect(toSpeechText('Intro.\n\n~~~ a`b\ncode\n~~~\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
   it('keeps a bullet with a pipe that follows a table with no blank line', () => {
     expect(
       toSpeechText('| A | B |\n| --- | --- |\n| 1 | 2 |\n- **Safety** — Check the a | b output.')
