@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowLeft, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import { faArrowLeft } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api'
 import type { Bookmark } from '../api'
 import { VIDEO_RUNNING_STALE_MS, errorCode, isFreshRunning, pollAdvance } from './bookmarkSync'
@@ -19,6 +19,7 @@ import { useLatestCallback } from '../useLatestCallback'
 import BookmarkHeader from '../components/BookmarkHeader'
 import SummarySection from '../components/SummarySection'
 import BookmarkLoadError from '../components/BookmarkLoadError'
+import LoadingStatus from '../components/LoadingStatus'
 import { loadErrorOf } from '../loadError'
 import type { LoadError } from '../loadError'
 
@@ -250,15 +251,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
   }
 
   if (isLoading) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading bookmark"
-        className="flex justify-center py-10 text-gray-500"
-      >
-        <FontAwesomeIcon icon={faSpinner} spin size="lg" aria-hidden="true" />
-      </div>
-    )
+    return <LoadingStatus label="Loading bookmark" />
   }
 
   if (!bookmark) {
