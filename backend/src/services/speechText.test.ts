@@ -42,6 +42,16 @@ describe('toSpeechText', () => {
     ).toBe('Intro.\n\nEnd.')
   })
 
+  it('keeps a bullet with a pipe that follows a table with no blank line', () => {
+    expect(
+      toSpeechText('| A | B |\n| --- | --- |\n| 1 | 2 |\n- **Safety** — Check the a | b output.')
+    ).toBe('Safety — Check the a | b output.')
+  })
+
+  it('keeps a heading with a pipe that follows a table with no blank line', () => {
+    expect(toSpeechText('A | B\n--- | ---\n1 | 2\n## Pros | cons')).toBe('Pros | cons.')
+  })
+
   it('keeps a sentence that contains a pipe outside a table', () => {
     expect(toSpeechText('Pipe the output with a | b to grep.')).toBe(
       'Pipe the output with a | b to grep.'

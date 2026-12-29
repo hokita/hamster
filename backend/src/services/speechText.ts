@@ -23,8 +23,14 @@ const FENCED_BLOCK = /^\s*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$/gm
 
 const TABLE_DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/
 
+const BLOCK_START = /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|`{3}|~{3})/
+
 function isTableLine(line: string): boolean {
   return line.trim().startsWith('|')
+}
+
+function continuesTable(line: string): boolean {
+  return line.includes('|') && !BLOCK_START.test(line)
 }
 
 function withoutTables(lines: string[]): string[] {
@@ -33,7 +39,7 @@ function withoutTables(lines: string[]): string[] {
     return lines.filter((line) => !isTableLine(line))
   }
   let end = delimiter + 1
-  while (end < lines.length && lines[end].includes('|')) end++
+  while (end < lines.length && continuesTable(lines[end])) end++
   return withoutTables([...lines.slice(0, delimiter - 1), ...lines.slice(end)])
 }
 
