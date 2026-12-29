@@ -130,10 +130,9 @@ export default function BookmarkList({
   onPlay,
   emptyMessage,
 }: BookmarkListProps) {
-  const items = Array.isArray(bookmarks) ? bookmarks : []
   const [failedIcons, setFailedIcons] = useState<ReadonlySet<string>>(new Set())
 
-  if (items.length === 0) {
+  if (bookmarks.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 py-10 text-gray-500">
         <FontAwesomeIcon icon={faLink} size="lg" aria-hidden="true" />
@@ -146,7 +145,7 @@ export default function BookmarkList({
 
   return (
     <ul className="flex flex-col p-4">
-      {items.map((bookmark) => {
+      {bookmarks.map((bookmark) => {
         const hostname = hostnameOf(bookmark.url)
         const iconSrc = failedIcons.has(bookmark.id)
           ? null
