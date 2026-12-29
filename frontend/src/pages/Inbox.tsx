@@ -32,7 +32,7 @@ export default function Inbox() {
         <section aria-label="Bookmarks" className="overflow-y-auto border-r border-gray-200 pb-28">
           <BookmarksPage inColumn changeCount={changeCount} addIsPrimary={!selectedId} />
         </section>
-        <section aria-label="Selected bookmark" className="min-w-0 overflow-y-auto pt-4">
+        <section aria-label="Selected bookmark" className="min-w-0 overflow-y-auto pt-4 pb-28">
           {selectedId ? <BookmarkPage inPane onChanged={notifyChanged} /> : <NoSelection />}
         </section>
       </div>

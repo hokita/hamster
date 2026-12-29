@@ -106,6 +106,30 @@ test.describe('two-pane layout from 1024px', () => {
     await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
   })
 
+  test('a long article scrolls clear of the playing audio bar', async ({ page }) => {
+    await seedBookmark({
+      url: 'https://long.example.com/post',
+      title: 'A long article',
+      summary: Array.from({ length: 40 }, (_, n) => `Paragraph ${n + 1} of the summary.`).join(
+        '\n\n'
+      ),
+      shortSummary: 'A long article in short.',
+    })
+    await page.reload()
+    await list(page)
+      .getByRole('link', { name: /A long article/ })
+      .click()
+    await pane(page).getByRole('button', { name: 'Listen', exact: true }).click()
+    const bar = page.getByRole('region', { name: 'Audio player' })
+    await expect(bar.getByRole('button', { name: 'Pause' })).toBeVisible()
+
+    await pane(page).evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    const ask = await pane(page).getByRole('button', { name: 'Ask', exact: true }).boundingBox()
+    const barBox = await bar.boundingBox()
+    if (!ask || !barBox) throw new Error('missing layout box')
+    expect(ask.y + ask.height).toBeLessThanOrEqual(barBox.y)
+  })
+
   test('a bookmark URL renders the pane when wide and the full page when narrow', async ({
     page,
   }) => {
