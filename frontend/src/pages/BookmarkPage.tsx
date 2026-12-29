@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowLeft } from '@fortawesome/free-solid-svg-icons'
-import { api } from '../api'
 import type { Bookmark } from '../api'
-import { VIDEO_RUNNING_STALE_MS, errorCode, isFreshRunning, pollAdvance } from './bookmarkSync'
+import { useBookmarkLoad } from './useBookmarkLoad'
+import { useSummaryGeneration } from './useSummaryGeneration'
 import { describeEmptyState, describeRegenerateState } from './summaryState'
 import { describeSummaryLanguage } from './summaryLanguage'
 import { useBookmarkDelete } from './useBookmarkDelete'
 import { useReadState } from './useReadState'
-import { textLanguage } from '../textLanguage'
 import { describeBookmark } from '../bookmarkLabel'
 import DeleteConfirmation from '../components/DeleteConfirmation'
 import ArticleChat from '../components/ArticleChat'
@@ -20,12 +19,6 @@ import BookmarkHeader from '../components/BookmarkHeader'
 import SummarySection from '../components/SummarySection'
 import BookmarkLoadError from '../components/BookmarkLoadError'
 import LoadingStatus from '../components/LoadingStatus'
-import { loadErrorOf } from '../loadError'
-import type { LoadError } from '../loadError'
-
-const POLL_INTERVAL_MS = 2000
-const MAX_POLL_ATTEMPTS = 45
-const MAX_VIDEO_POLL_ATTEMPTS = 300
 
 interface BookmarkPageProps {
   inPane?: boolean
@@ -38,16 +31,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
   const deletion = useBookmarkDelete(id, notifyChanged)
   const heading = useRef<HTMLHeadingElement>(null)
   const [bookmark, setBookmark] = useState<Bookmark | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState<LoadError | null>(null)
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [generateFailed, setGenerateFailed] = useState(false)
-  const [generateFailureCode, setGenerateFailureCode] = useState<string | undefined>(undefined)
-  const [now, setNow] = useState(() => Date.now())
   const [japaneseShownFor, setJapaneseShownFor] = useState<string | null>(null)
-  const [watchedSummary, setWatchedSummary] = useState<string | null>(null)
-  const [supersededSummary, setSupersededSummary] = useState<string | null>(null)
   const bookmarkFetchId = useRef(0)
   const readState = useReadState({
     id,
@@ -57,18 +41,25 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     notifyChanged,
   })
   const adopt = readState.adopt
+  const load = useBookmarkLoad({ id, bookmark, setBookmark, adopt, fetchCounter: bookmarkFetchId })
+  const { isLoading, videoState, videoRunning } = load
+  const generation = useSummaryGeneration({
+    id,
+    bookmark,
+    setBookmark,
+    adopt,
+    fetchCounter: bookmarkFetchId,
+    notifyChanged,
+    videoState,
+    videoRunning,
+  })
   const [loadedId, setLoadedId] = useState(id)
   if (loadedId !== id) {
     setLoadedId(id)
-    setIsLoading(true)
+    load.reset()
     setBookmark(null)
-    setLoadError(null)
-    setGenerateFailed(false)
-    setGenerateFailureCode(undefined)
-    setIsGenerating(false)
-    setSupersededSummary(null)
+    generation.reset()
     setJapaneseShownFor(null)
-    setWatchedSummary(null)
   }
 
   const shownBookmarkId = isLoading ? undefined : bookmark?.id
@@ -76,189 +67,16 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
     if (inPane && shownBookmarkId) heading.current?.focus()
   }, [inPane, shownBookmarkId])
 
-  const latestId = useRef(id)
-  useEffect(() => {
-    latestId.current = id
-  }, [id])
-
-  useEffect(() => {
-    if (!id) return
-    let cancelled = false
-    const fid = ++bookmarkFetchId.current
-    api
-      .getBookmark(id)
-      .then((result) => {
-        if (cancelled) return
-        setBookmark(adopt(result, fid))
-        setNow(Date.now())
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setLoadError(loadErrorOf(error))
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [id, loadAttempt, adopt])
-
-  function retryLoad() {
-    setLoadError(null)
-    setIsLoading(true)
-    setLoadAttempt((attempt) => attempt + 1)
-  }
-
-  const videoState = bookmark?.videoId ? bookmark.videoSummaryState : undefined
-  const videoRunning = isFreshRunning(videoState, now)
-
-  const runningSince = videoState?.status === 'running' ? videoState.updatedAt : undefined
-  useEffect(() => {
-    if (runningSince === undefined) return
-    const msUntilStale = Date.parse(runningSince) + VIDEO_RUNNING_STALE_MS - Date.now()
-    const timeoutId = setTimeout(() => setNow(Date.now()), Math.max(0, msUntilStale))
-    return () => clearTimeout(timeoutId)
-  }, [runningSince])
-
-  useEffect(() => {
-    if (!id) return
-    if (!bookmark) return
-    const awaitingTranslation = Boolean(
-      bookmark.summary &&
-      bookmark.summary === watchedSummary &&
-      !bookmark.summaryTranslation &&
-      textLanguage(bookmark.summary) === 'en'
-    )
-    if (
-      bookmark.summary &&
-      bookmark.summary !== supersededSummary &&
-      bookmark.labels &&
-      !videoRunning &&
-      !awaitingTranslation
-    )
-      return
-    if (isGenerating) return
-    if (videoState && !videoRunning) return
-    const maxAttempts = videoRunning ? MAX_VIDEO_POLL_ATTEMPTS : MAX_POLL_ATTEMPTS
-
-    let cancelled = false
-    let attempts = 0
-    const intervalId = setInterval(() => {
-      attempts += 1
-      if (attempts >= maxAttempts) clearInterval(intervalId)
-      const fid = ++bookmarkFetchId.current
-      api
-        .getBookmark(id)
-        .then((result) => {
-          const stale = cancelled || id !== latestId.current
-          const reconciled = stale ? result : adopt(result, fid)
-          const { summaryAdvanced, labelsAdvanced, anyAdvanced } = pollAdvance(
-            reconciled,
-            bookmark,
-            supersededSummary
-          )
-          if (!anyAdvanced) return
-          notifyChanged()
-          if (stale) return
-          setBookmark(reconciled)
-          if (summaryAdvanced && reconciled.summary) setWatchedSummary(reconciled.summary)
-          if (summaryAdvanced || (labelsAdvanced && reconciled.labels)) {
-            setGenerateFailed(false)
-            setSupersededSummary(null)
-          }
-        })
-        .catch(() => {})
-    }, POLL_INTERVAL_MS)
-
-    return () => {
-      cancelled = true
-      clearInterval(intervalId)
-    }
-  }, [
-    id,
-    bookmark,
-    isGenerating,
-    supersededSummary,
-    videoState,
-    videoRunning,
-    watchedSummary,
-    notifyChanged,
-    adopt,
-  ])
-
-  async function handleGenerate() {
-    if (!id) return
-    const requestedId = id
-    const summaryBefore = bookmark?.summary
-    setIsGenerating(true)
-    setGenerateFailed(false)
-    setGenerateFailureCode(undefined)
-    setSupersededSummary(null)
-    setBookmark((previous) =>
-      previous?.videoSummaryState ? { ...previous, videoSummaryState: undefined } : previous
-    )
-    function switchedAway() {
-      if (requestedId === latestId.current) return false
-      notifyChanged()
-      return true
-    }
-    try {
-      const { summary, shortSummary, labels } = await api.generateSummary(requestedId)
-      notifyChanged()
-      if (requestedId !== latestId.current) return
-      setBookmark((previous) =>
-        previous
-          ? { ...previous, summary, shortSummary, labels, summaryTranslation: undefined }
-          : previous
-      )
-      setWatchedSummary(summary)
-    } catch (error) {
-      if (switchedAway()) return
-      const code = errorCode(error)
-      const fid = ++bookmarkFetchId.current
-      const refreshed = await api.getBookmark(requestedId).catch(() => null)
-      if (refreshed) {
-        if (switchedAway()) return
-        if (refreshed.summary && refreshed.summary !== summaryBefore) {
-          setBookmark(adopt(refreshed, fid))
-          setWatchedSummary(refreshed.summary)
-          notifyChanged()
-          return
-        }
-        if (code === 'video_summary_running') {
-          setBookmark(adopt(refreshed, fid))
-          return
-        }
-      }
-      if (switchedAway()) return
-      if (code === 'video_summary_running') {
-        setBookmark((previous) =>
-          previous
-            ? {
-                ...previous,
-                videoSummaryState: { status: 'running', updatedAt: new Date().toISOString() },
-              }
-            : previous
-        )
-        return
-      }
-      setGenerateFailed(true)
-      setGenerateFailureCode(code)
-      if (summaryBefore) setSupersededSummary(summaryBefore)
-    } finally {
-      if (requestedId === latestId.current) setIsGenerating(false)
-    }
-  }
-
   if (isLoading) {
     return <LoadingStatus label="Loading bookmark" />
   }
 
   if (!bookmark) {
-    return <BookmarkLoadError error={loadError ?? 'failed'} onRetry={retryLoad} />
+    return <BookmarkLoadError error={load.loadError ?? 'failed'} onRetry={load.retry} />
   }
 
   const language = describeSummaryLanguage(bookmark, japaneseShownFor)
+  const { isGenerating, generateFailed, generateFailureCode } = generation
   const summaryFacts = {
     isGenerating,
     generateFailed,
@@ -302,7 +120,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
             ? {
                 isRunning: isGenerating,
                 isBlocked: Boolean(regenerateState?.running),
-                onSelect: () => void handleGenerate(),
+                onSelect: () => void generation.generate(),
               }
             : null
         }
@@ -329,7 +147,7 @@ export default function BookmarkPage({ inPane = false, onChanged }: BookmarkPage
         isGenerating={isGenerating}
         regenerateState={regenerateState}
         emptyState={emptyState}
-        onGenerate={handleGenerate}
+        onGenerate={generation.generate}
       />
 
       <ArticleChat key={bookmark.id} bookmarkId={bookmark.id} />
