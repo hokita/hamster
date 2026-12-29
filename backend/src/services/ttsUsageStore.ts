@@ -3,6 +3,7 @@ import type { Firestore } from 'firebase-admin/firestore'
 import type { SentChars, SpeechLang } from './tts'
 import { monthResetAt, usageMonth, usageState } from './ttsUsageRules'
 import type { UsageState } from './ttsUsageRules'
+import { parseMonthlyDoc, parseSettingsDoc } from './firestoreSchemas'
 
 export interface UsageSummary {
   month: string
@@ -55,22 +56,6 @@ export interface UsageStore {
   updateSettings(patch: { hardStop?: boolean; allowPaidThisMonth?: boolean }): Promise<UsageSummary>
 }
 
-interface MonthlyDoc {
-  okChars?: unknown
-  uncertainChars?: unknown
-  rejectedChars?: unknown
-  pendingChars?: unknown
-  syntheses?: unknown
-  failures?: unknown
-  cacheHits?: unknown
-  chars?: { en?: unknown; ja?: unknown }
-}
-
-interface SettingsDoc {
-  hardStop?: unknown
-  allowPaidMonth?: unknown
-}
-
 function count(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
@@ -83,14 +68,14 @@ export function toUsageSummary({
 }: {
   month: string
   limit: number
-  monthly: MonthlyDoc | undefined
-  settings: SettingsDoc | undefined
+  monthly: unknown
+  settings: unknown
 }): UsageSummary {
-  const okChars = count(monthly?.okChars)
-  const uncertainChars = count(monthly?.uncertainChars)
-  const pendingChars = count(monthly?.pendingChars)
+  const counts = parseMonthlyDoc(monthly)
+  const { okChars, uncertainChars, pendingChars } = counts
   const usedChars = okChars + uncertainChars + pendingChars
-  const hardStop = settings?.hardStop !== false
+  const stored = parseSettingsDoc(settings)
+  const hardStop = stored.hardStop !== false
   return {
     month,
     limit,
@@ -101,13 +86,13 @@ export function toUsageSummary({
     remaining: Math.max(0, limit - usedChars),
     percent: Math.floor((usedChars * 100) / limit),
     state: usageState(usedChars, limit),
-    syntheses: count(monthly?.syntheses),
-    failures: count(monthly?.failures),
-    cacheHits: count(monthly?.cacheHits),
-    chars: { en: count(monthly?.chars?.en), ja: count(monthly?.chars?.ja) },
+    syntheses: counts.syntheses,
+    failures: counts.failures,
+    cacheHits: counts.cacheHits,
+    chars: counts.chars,
     resetsAt: monthResetAt(month).toISOString(),
     hardStop,
-    allowPaid: !hardStop || settings?.allowPaidMonth === month,
+    allowPaid: !hardStop || stored.allowPaidMonth === month,
   }
 }
 
@@ -136,8 +121,8 @@ export function createUsageStore({
     return toUsageSummary({
       month,
       limit,
-      monthly: monthly.data() as MonthlyDoc | undefined,
-      settings: settings.data() as SettingsDoc | undefined,
+      monthly: monthly.data(),
+      settings: settings.data(),
     })
   }
 
@@ -154,8 +139,8 @@ export function createUsageStore({
         const usage = toUsageSummary({
           month,
           limit,
-          monthly: monthly.data() as MonthlyDoc | undefined,
-          settings: settings.data() as SettingsDoc | undefined,
+          monthly: monthly.data(),
+          settings: settings.data(),
         })
         if (!usage.allowPaid && usage.usedChars + request.chars > limit) {
           throw new CapReachedError(usage, request.chars)
