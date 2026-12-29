@@ -30,6 +30,44 @@ describe('toSpeechText', () => {
     expect(toSpeechText('Intro.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nEnd.')).toBe('Intro.\n\nEnd.')
   })
 
+  it('drops a table whose rows do not start with a pipe', () => {
+    expect(
+      toSpeechText('Intro.\n\nTier | Approvals\n--- | ---\nLow | None\nHigh | Two\n\nEnd.')
+    ).toBe('Intro.\n\nEnd.')
+  })
+
+  it('drops a fenced diagram or code block, blank lines included', () => {
+    expect(
+      toSpeechText('Intro.\n\n```mermaid\nflowchart LR\n\n  A[Review] --> B{Tier}\n```\n\nEnd.')
+    ).toBe('Intro.\n\nEnd.')
+  })
+
+  it('closes a fence at a longer run of the same character', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n````\n\nMiddle.\n\n```\nmore\n```\n\nEnd.')).toBe(
+      'Intro.\n\nMiddle.\n\nEnd.'
+    )
+  })
+
+  it('does not close a backtick fence with tildes', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n~~~\nstill code\n```\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
+  it('keeps a bullet with a pipe that follows a table with no blank line', () => {
+    expect(
+      toSpeechText('| A | B |\n| --- | --- |\n| 1 | 2 |\n- **Safety** — Check the a | b output.')
+    ).toBe('Safety — Check the a | b output.')
+  })
+
+  it('keeps a heading with a pipe that follows a table with no blank line', () => {
+    expect(toSpeechText('A | B\n--- | ---\n1 | 2\n## Pros | cons')).toBe('Pros | cons.')
+  })
+
+  it('keeps a sentence that contains a pipe outside a table', () => {
+    expect(toSpeechText('Pipe the output with a | b to grep.')).toBe(
+      'Pipe the output with a | b to grep.'
+    )
+  })
+
   it('keeps each bullet on its own line', () => {
     expect(toSpeechText('Lead.\n- **One** — first.\n- **Two** — second.')).toBe(
       'Lead.\nOne — first.\nTwo — second.'

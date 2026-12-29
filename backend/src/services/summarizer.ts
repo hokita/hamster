@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { withSignal } from './safeFetch'
+import { detailedWritingRules } from './summaryWriting'
 
 const MODEL = 'gemini-3.8-flash'
 const TIMEOUT_MS = 45_000
@@ -19,7 +20,7 @@ export function isSummarizerConfigured(): boolean {
 
 export type ContentSource = 'page' | 'video'
 
-function subjectOf(source: ContentSource): string {
+function subjectOf(source: ContentSource): 'article' | 'video' {
   return source === 'video' ? 'video' : 'article'
 }
 
@@ -30,9 +31,14 @@ function markdownRules(subject: string): string {
     'blockquotes, headings deeper than "## ", or raw HTML — they are dropped before the summary is',
     'shown, so anything written with them is lost.',
     '',
-    `Use a table only when the ${subject} compares things — options, versions, benchmark results,`,
-    `prices — and the comparison reads better as rows and columns than as bullets. Most ${subject}s`,
-    'need no table; never force one.',
+    `Use a table only when rows and columns read better than bullets: the ${subject} compares`,
+    'options, versions, prices, or benchmark results; gives steps that each carry the same details',
+    '(such as command, input, and result); or reports several figures for the same set of items.',
+    'Do not use a table for a single item, a list of plain points, or cells that need full sentences.',
+    `Most ${subject}s need no table; never force one.`,
+    'Write every table row starting and ending with "|". Tables are skipped when the summary is read',
+    'aloud, so whenever you use one, also state its main finding in the text around it.',
+    'Never draw diagrams or ASCII art; they cannot be shown. Describe a flow as bullets in order.',
   ].join('\n')
 }
 
@@ -88,6 +94,8 @@ function buildSystemInstruction(source: ContentSource): string {
     video ? VIDEO_FRAMING : PAGE_FRAMING,
     '',
     markdownRules(subject),
+    '',
+    detailedWritingRules(subject),
     '',
     'Rules:',
     video ? VIDEO_LANGUAGE_RULES : PAGE_LANGUAGE_RULES,
