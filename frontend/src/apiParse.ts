@@ -1,4 +1,4 @@
-import type { AudioResult, Bookmark, UsageSummary, VideoSummaryState } from './api'
+import type { AudioResult, Bookmark, CapDetails, UsageSummary, VideoSummaryState } from './api'
 
 export class ResponseShapeError extends Error {
   constructor(path: string) {
@@ -150,4 +150,20 @@ export function parseGenerated(value: unknown): {
 export function parseAnswer(value: unknown): { answer: string } {
   const source = fields(value, 'chat')
   return { answer: text(source.answer, 'chat.answer') }
+}
+
+export function parseCapDetails(value: unknown): CapDetails | null {
+  try {
+    const source = fields(value, 'cap')
+    if (source.code !== 'free_tier_cap') return null
+    return {
+      code: 'free_tier_cap',
+      chars: count(source.chars, 'cap.chars'),
+      estimateJpy: count(source.estimateJpy, 'cap.estimateJpy'),
+      usage: usageSummary(source.usage, 'cap.usage'),
+    }
+  } catch (error) {
+    if (error instanceof ResponseShapeError) return null
+    throw error
+  }
 }

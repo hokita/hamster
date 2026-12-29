@@ -1,23 +1,15 @@
+import { z } from 'zod'
 import { Router } from 'express'
 import type { Request, Response } from 'express'
 import type { UsageStore } from '../services/ttsUsageStore'
 
-const SETTING_KEYS = ['hardStop', 'allowPaidThisMonth'] as const
+const settingsPatchSchema = z
+  .strictObject({ hardStop: z.boolean().optional(), allowPaidThisMonth: z.boolean().optional() })
+  .refine((patch) => Object.keys(patch).length > 0)
 
-type SettingsPatch = { hardStop?: boolean; allowPaidThisMonth?: boolean }
-
-function parseSettings(body: unknown): SettingsPatch | null {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return null
-  const entries = Object.entries(body)
-  if (entries.length === 0) return null
-  const patch: SettingsPatch = {}
-  for (const [key, value] of entries) {
-    if (!(SETTING_KEYS as readonly string[]).includes(key) || typeof value !== 'boolean') {
-      return null
-    }
-    patch[key as (typeof SETTING_KEYS)[number]] = value
-  }
-  return patch
+function parseSettings(body: unknown): z.infer<typeof settingsPatchSchema> | null {
+  const parsed = settingsPatchSchema.safeParse(body)
+  return parsed.success ? parsed.data : null
 }
 
 export function createTtsUsageRouter({ usage }: { usage: UsageStore | null }): Router {

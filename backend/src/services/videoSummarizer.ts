@@ -7,6 +7,7 @@ import {
   type GenerateContentResponse,
   type GenerateContentResponseUsageMetadata,
 } from '@google/genai'
+import { z } from 'zod'
 import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import { SUMMARY_FORMAT_RULES, SummarizerUnavailableError } from './summarizer'
@@ -146,13 +147,13 @@ function parseJsonOrNull(text: string): unknown {
   }
 }
 
-function parseReply(text: string): Record<string, unknown> {
+const replySchema = z.object({ status: z.unknown(), transcript: z.unknown(), summary: z.unknown() })
+
+function parseReply(text: string): z.infer<typeof replySchema> {
   const trimmed = text.trim()
   const fenced = trimmed.match(/^```(?:json)?\r?\n([\s\S]*?)\r?\n```$/)
-  const parsed = parseJsonOrNull(fenced ? fenced[1] : trimmed)
-  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    return parsed as Record<string, unknown>
-  }
+  const reply = replySchema.safeParse(parseJsonOrNull(fenced ? fenced[1] : trimmed))
+  if (reply.success) return reply.data
   throw new Error('gemini video response was not valid JSON')
 }
 

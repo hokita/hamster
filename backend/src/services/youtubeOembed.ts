@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { fetchAllowedUrl } from './safeFetch'
 import { canonicalVideoUrl } from './youtube'
 
@@ -7,6 +8,8 @@ const OEMBED_ENDPOINT = 'https://www.youtube.com/oembed'
 const FETCH_TIMEOUT_MS = 5000
 const MAX_BYTES = 64 * 1024
 const MAX_TITLE_CHARS = 300
+
+const oembedSchema = z.object({ title: z.string() })
 
 async function readBoundedText(response: Response): Promise<string | null> {
   const reader = response.body?.getReader()
@@ -38,9 +41,9 @@ export async function fetchYouTubeTitle(videoId: string): Promise<string | null>
 
     const text = await readBoundedText(response)
     if (text === null) return null
-    const title = (JSON.parse(text) as { title?: unknown }).title
-    if (typeof title !== 'string') return null
-    const cleaned = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_CHARS)
+    const body = oembedSchema.safeParse(JSON.parse(text))
+    if (!body.success) return null
+    const cleaned = body.data.title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_CHARS)
     return cleaned || null
   } catch {
     return null

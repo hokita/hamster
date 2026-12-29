@@ -139,6 +139,23 @@ describe('checkVideo', () => {
     expect(await checkVideo(VIDEO_ID)).toMatchObject({ kind: 'ok', title: null })
   })
 
+  it('reads an item without contentDetails as unknown', async () => {
+    allow(jsonResponse({ items: [{ status: { privacyStatus: 'public' }, snippet: {} }] }))
+    expect(await checkVideo(VIDEO_ID)).toEqual({ kind: 'unknown' })
+  })
+
+  it('reads an item that is not an object as unknown without logging a failure', async () => {
+    allow(jsonResponse({ items: [null] }))
+    expect(await checkVideo(VIDEO_ID)).toEqual({ kind: 'unknown' })
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('reads a body that is not an object as unknown without logging a failure', async () => {
+    allow(jsonResponse('null'))
+    expect(await checkVideo(VIDEO_ID)).toEqual({ kind: 'unknown' })
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('is too_long one second over an hour', async () => {
     allow(jsonResponse({ items: [item({ duration: 'PT1H0M1S' })] }))
     expect(await checkVideo(VIDEO_ID)).toEqual({ kind: 'too_long', durationSeconds: 3601 })

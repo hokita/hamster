@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { fetchAllowedUrl } from './safeFetch'
 import { parseIsoDuration, MAX_VIDEO_SECONDS } from './youtube'
 
@@ -12,11 +13,18 @@ export type VideoCheck =
   | { kind: 'live' }
   | { kind: 'unknown' }
 
-interface VideoItem {
-  contentDetails?: { duration?: unknown }
-  status?: { privacyStatus?: unknown }
-  snippet?: { title?: unknown; liveBroadcastContent?: unknown }
-}
+const videoItemSchema = z.object({
+  contentDetails: z.object({ duration: z.unknown() }).optional().catch(undefined),
+  status: z.object({ privacyStatus: z.unknown() }).optional().catch(undefined),
+  snippet: z
+    .object({ title: z.unknown(), liveBroadcastContent: z.unknown() })
+    .optional()
+    .catch(undefined),
+})
+
+const videosResponseSchema = z.object({ items: z.array(z.unknown()) })
+
+type VideoItem = z.infer<typeof videoItemSchema>
 
 async function readBoundedText(response: Response): Promise<string | null> {
   const reader = response.body?.getReader()
@@ -67,10 +75,11 @@ export async function checkVideo(videoId: string): Promise<VideoCheck> {
 
     const text = await readBoundedText(result.response)
     if (text === null) return { kind: 'unknown' }
-    const items = (JSON.parse(text) as { items?: unknown }).items
-    if (!Array.isArray(items)) return { kind: 'unknown' }
-    if (items.length === 0) return { kind: 'unavailable' }
-    return classify(items[0] as VideoItem)
+    const body = videosResponseSchema.safeParse(JSON.parse(text))
+    if (!body.success) return { kind: 'unknown' }
+    if (body.data.items.length === 0) return { kind: 'unavailable' }
+    const item = videoItemSchema.safeParse(body.data.items[0])
+    return item.success ? classify(item.data) : { kind: 'unknown' }
   } catch (err) {
     console.error(
       'youtube data api check failed',

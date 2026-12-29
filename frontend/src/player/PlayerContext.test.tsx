@@ -13,13 +13,14 @@ vi.mock('../api', async () => {
 })
 
 import { api, ApiError } from '../api'
-import type { AudioResult, UsageSummary } from '../api'
+import type { AudioResult } from '../api'
+import { makeUsageSummary } from '../testing/fixtures'
 import { PlayerProvider } from './PlayerContext'
 import { usePlayer } from './usePlayer'
 import type { PlayerApi } from './usePlayer'
 import type { QueueItem } from './types'
 
-const usage = { month: '2026-12', percent: 41, state: 'ok' } as UsageSummary
+const usage = makeUsageSummary()
 
 const items: QueueItem[] = [
   { id: 'a', title: 'Alpha', host: 'a.example', lang: 'en', rev: 'a1' },

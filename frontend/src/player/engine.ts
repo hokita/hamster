@@ -1,5 +1,6 @@
 import { api, ApiError } from '../api'
 import type { CapDetails, UsageSummary } from '../api'
+import { parseCapDetails } from '../apiParse'
 import { bindMediaSession } from './mediaSession'
 import { clearPosition, loadPosition, savePosition } from './resume'
 import type { QueueItem } from './types'
@@ -82,17 +83,8 @@ function keyOf(item: QueueItem): string {
 }
 
 function capDetails(error: unknown): CapDetails | null {
-  if (!(error instanceof ApiError) || error.code !== 'free_tier_cap') return null
-  const body = error.body as Partial<CapDetails> | undefined
-  if (typeof body?.chars !== 'number' || typeof body.estimateJpy !== 'number' || !body.usage) {
-    return null
-  }
-  return {
-    code: 'free_tier_cap',
-    chars: body.chars,
-    estimateJpy: body.estimateJpy,
-    usage: body.usage,
-  }
+  if (!(error instanceof ApiError)) return null
+  return parseCapDetails(error.body)
 }
 
 export function createPlayerEngine({

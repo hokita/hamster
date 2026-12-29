@@ -13,7 +13,7 @@ import {
 } from '../services/summaryGeneration'
 import type { SummaryGenerator } from '../services/summaryGeneration'
 import { answerQuestion, isChatConfigured, ChatUnavailableError } from '../services/articleChat'
-import type { ChatMessage } from '../services/articleChat'
+import { parseAudioBody, parseChatMessages, parseCreateUrl, parseReadState } from './bookmarkBodies'
 import {
   BookmarkGoneError,
   NoSpeechSourceError,
@@ -22,7 +22,6 @@ import {
 import type { AudioGenerator } from '../services/audioGeneration'
 import type { AudioStore } from '../services/audioStore'
 import { SynthesisError } from '../services/tts'
-import type { SpeechLang } from '../services/tts'
 import { CapReachedError } from '../services/ttsUsageStore'
 import type { UsageStore } from '../services/ttsUsageStore'
 
@@ -38,10 +37,6 @@ const JPY_PER_USD = 162
 
 function estimateJpy(chars: number): number {
   return Math.round(((chars * CHIRP3_HD_USD_PER_MILLION_CHARS) / 1e6) * JPY_PER_USD)
-}
-
-function isSpeechLang(value: unknown): value is SpeechLang {
-  return value === 'en' || value === 'ja'
 }
 
 function withVideoId(bookmark: BookmarkDoc): BookmarkDoc & { videoId?: string } {
@@ -66,8 +61,8 @@ export function createBookmarksRouter({
   })
 
   router.post('/', async (req: Request, res: Response) => {
-    const { url } = req.body as { url?: unknown }
-    if (typeof url !== 'string' || !url) {
+    const url = parseCreateUrl(req.body)
+    if (url === null) {
       res.status(400).json({ error: 'url is required' })
       return
     }
@@ -116,15 +111,12 @@ export function createBookmarksRouter({
       res.status(503).json({ error: 'Read-aloud is not configured', code: 'audio_disabled' })
       return
     }
-    const { lang, savedOnly } = (req.body ?? {}) as { lang?: unknown; savedOnly?: unknown }
-    if (!isSpeechLang(lang)) {
-      res.status(400).json({ error: "lang must be 'en' or 'ja'" })
+    const audioBody = parseAudioBody(req.body)
+    if (!audioBody.ok) {
+      res.status(400).json({ error: audioBody.error })
       return
     }
-    if (savedOnly !== undefined && typeof savedOnly !== 'boolean') {
-      res.status(400).json({ error: 'savedOnly must be a boolean' })
-      return
-    }
+    const { lang, savedOnly } = audioBody
     let bookmark
     try {
       bookmark = await db.getBookmark(req.params.id)
@@ -177,8 +169,8 @@ export function createBookmarksRouter({
   })
 
   router.put('/:id/read', async (req: Request, res: Response) => {
-    const { isRead } = req.body as { isRead?: unknown }
-    if (typeof isRead !== 'boolean') {
+    const isRead = parseReadState(req.body)
+    if (isRead === null) {
       res.status(400).json({ error: 'isRead must be a boolean' })
       return
     }
@@ -277,26 +269,4 @@ export function createBookmarksRouter({
   })
 
   return router
-}
-
-const MAX_CHAT_MESSAGES = 40
-const MAX_CHAT_USER_MESSAGE_CHARS = 4000
-const MAX_CHAT_MODEL_MESSAGE_CHARS = 40_000
-
-function parseChatMessages(body: unknown): ChatMessage[] | null {
-  if (typeof body !== 'object' || body === null) return null
-  const { messages } = body as { messages?: unknown }
-  if (!Array.isArray(messages) || messages.length === 0) return null
-  if (messages.length > MAX_CHAT_MESSAGES) return null
-  for (const [index, message] of messages.entries()) {
-    if (typeof message !== 'object' || message === null) return null
-    const { role, text } = message as { role?: unknown; text?: unknown }
-    if (role !== (index % 2 === 0 ? 'user' : 'model')) return null
-    if (typeof text !== 'string' || !text.trim()) return null
-    const maxChars = role === 'model' ? MAX_CHAT_MODEL_MESSAGE_CHARS : MAX_CHAT_USER_MESSAGE_CHARS
-    if (text.length > maxChars) return null
-  }
-  const last = messages[messages.length - 1] as ChatMessage
-  if (last.role !== 'user') return null
-  return messages as ChatMessage[]
 }

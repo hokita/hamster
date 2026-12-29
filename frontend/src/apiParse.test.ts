@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ResponseShapeError,
   parseAnswer,
+  parseCapDetails,
   parseAudioResult,
   parseBookmark,
   parseBookmarks,
@@ -132,5 +133,25 @@ describe('parseAnswer', () => {
 
   it('rejects a body without an answer', () => {
     expect(() => parseAnswer(null)).toThrow(ResponseShapeError)
+  })
+})
+
+describe('parseCapDetails', () => {
+  const cap = { code: 'free_tier_cap', chars: 3490, estimateJpy: 17, usage }
+
+  it('reads the details of a free-tier cap refusal', () => {
+    expect(parseCapDetails(cap)).toEqual(cap)
+  })
+
+  it('returns null for another error code', () => {
+    expect(parseCapDetails({ ...cap, code: 'no_source' })).toBeNull()
+  })
+
+  it('returns null when the usage is malformed', () => {
+    expect(parseCapDetails({ ...cap, usage: {} })).toBeNull()
+  })
+
+  it('returns null for a missing body', () => {
+    expect(parseCapDetails(undefined)).toBeNull()
   })
 })
