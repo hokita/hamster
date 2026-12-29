@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faGoogle } from '@fortawesome/free-brands-svg-icons'
 import { auth } from '../firebase'
@@ -9,16 +9,7 @@ export default function LoginPage() {
 
   async function handleSignIn() {
     try {
-      if (import.meta.env.VITE_E2E === 'true') {
-        await signInWithEmailAndPassword(
-          auth,
-          import.meta.env.VITE_E2E_TEST_EMAIL,
-          import.meta.env.VITE_E2E_TEST_PASSWORD
-        )
-      } else {
-        const provider = new GoogleAuthProvider()
-        await signInWithPopup(auth, provider)
-      }
+      await signInWithPopup(auth, new GoogleAuthProvider())
       setError(null)
     } catch {
       setError('Sign-in failed.')
