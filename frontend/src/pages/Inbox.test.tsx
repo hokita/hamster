@@ -77,6 +77,17 @@ beforeEach(() => {
 describe('Inbox at 1024px and wider', () => {
   beforeEach(() => setViewportWidth(1280))
 
+  it('puts one banner with the app name above both panes', async () => {
+    renderInbox('/bookmarks/b1')
+    await within(pane()).findByText('The first summary.')
+    const banner = screen.getByRole('banner')
+
+    expect(within(banner).getByText('hamster')).toBeInTheDocument()
+    expect(within(banner).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+    expect(list()).not.toContainElement(banner)
+    expect(pane()).not.toContainElement(banner)
+  })
+
   it('shows the list and the summary at /bookmarks/:id', async () => {
     renderInbox('/bookmarks/b1')
 

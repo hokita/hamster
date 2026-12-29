@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -50,5 +50,36 @@ describe('BookmarksPage top bar', () => {
 
     expect(screen.getByRole('button', { name: 'Read-aloud 100% used' })).toBeInTheDocument()
     expect(screen.queryByText(/Free read-aloud limit reached/)).not.toBeInTheDocument()
+  })
+})
+
+describe('BookmarksPage top bar on its own (phone)', () => {
+  it('names the app in the banner and keeps the count as the page heading below it', async () => {
+    renderPage(baseUsage)
+    const banner = screen.getByRole('banner')
+
+    expect(within(banner).getByText('hamster')).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { level: 1, name: '0 bookmarks' })
+    expect(banner).not.toContainElement(heading)
+  })
+
+  it('keeps the usage meter and Sign out in the banner', () => {
+    renderPage(baseUsage)
+    const banner = screen.getByRole('banner')
+
+    expect(within(banner).getByRole('button', { name: /Read-aloud/ })).toBeInTheDocument()
+    expect(within(banner).getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
+
+  it('leaves the banner to the two-pane layout when it sits in a column', () => {
+    render(
+      <MemoryRouter>
+        <UsageContext.Provider value={fakeUsageApi(baseUsage)}>
+          <BookmarksPage inColumn />
+        </UsageContext.Provider>
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
 })

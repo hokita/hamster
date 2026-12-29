@@ -3,6 +3,7 @@ import { useMatch } from 'react-router-dom'
 import { useIsWide } from '../useMediaQuery'
 import BookmarkPage from './BookmarkPage'
 import BookmarksPage from './BookmarksPage'
+import TopBar from '../components/TopBar'
 
 function NoSelection() {
   return (
@@ -25,16 +26,16 @@ export default function Inbox() {
   if (!isWide) return selectedId ? <BookmarkPage /> : <BookmarksPage />
 
   return (
-    <div className="grid grid-cols-[var(--spacing-list-column)_minmax(0,1fr)]">
-      <section
-        aria-label="Bookmarks"
-        className="sticky top-0 h-dvh overflow-y-auto border-r border-gray-200 pb-28"
-      >
-        <BookmarksPage inColumn changeCount={changeCount} addIsPrimary={!selectedId} />
-      </section>
-      <section aria-label="Selected bookmark" className="min-w-0 pt-4">
-        {selectedId ? <BookmarkPage inPane onChanged={notifyChanged} /> : <NoSelection />}
-      </section>
+    <div className="flex h-dvh flex-col">
+      <TopBar />
+      <div className="grid min-h-0 flex-1 grid-cols-[var(--spacing-list-column)_minmax(0,1fr)]">
+        <section aria-label="Bookmarks" className="overflow-y-auto border-r border-gray-200 pb-28">
+          <BookmarksPage inColumn changeCount={changeCount} addIsPrimary={!selectedId} />
+        </section>
+        <section aria-label="Selected bookmark" className="min-w-0 overflow-y-auto pt-4 pb-28">
+          {selectedId ? <BookmarkPage inPane onChanged={notifyChanged} /> : <NoSelection />}
+        </section>
+      </div>
     </div>
   )
 }
