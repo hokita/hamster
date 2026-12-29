@@ -230,6 +230,10 @@ Closes: audit C5 (BookmarkPage 312 lines; `handleGenerate` 63; poll effect 55). 
 - [ ] **Step 3:** Run frontend `npm test` (all `BookmarkPage*.test.tsx` unchanged and passing) and e2e `summary`, `youtube`, `translation`. Expected: pass. The `BookmarkPage` function is under 120 lines, and no hook function is over 40.
 - [ ] **Step 4:** Commit: `Move summary generation and polling into a hook`.
 
+**Deviations, approved 2026-12-29:**
+- `useSummaryGeneration` also takes `videoState` and `videoRunning`. Polling needs them, and so does the page's summary state, so the page derives them once and passes them in.
+- A second hook, `frontend/src/pages/useBookmarkLoad.ts` (+ test), owns loading, retry and the stale-running timer, and returns `videoState` / `videoRunning`. Without it `BookmarkPage` stayed at 170 lines; with it the function is 129 lines, short of the 120 target, which was not forced.
+
 ### Task C10: One module per bookmark route
 
 Closes: audit C5 (`createBookmarksRouter` 229 lines). Decision D9.
