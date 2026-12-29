@@ -6,12 +6,12 @@ delete the ones you're done with.
 
 ## Stack
 
-| Layer | Tech |
-|---|---|
-| Frontend | React 18, Vite, TypeScript, Tailwind CSS v4, Firebase Auth |
-| Backend | Node.js 26, Express, TypeScript |
-| Storage | Firestore (via the backend only — the frontend never touches Firestore directly) |
-| Hosting | Firebase Hosting (frontend) + Cloud Run (backend) — see the deploy plan |
+| Layer    | Tech                                                                             |
+| -------- | -------------------------------------------------------------------------------- |
+| Frontend | React 18, Vite, TypeScript, Tailwind CSS v4, Firebase Auth                       |
+| Backend  | Node.js 26, Express, TypeScript                                                  |
+| Storage  | Firestore (via the backend only — the frontend never touches Firestore directly) |
+| Hosting  | Firebase Hosting (frontend) + Cloud Run (backend) — see the deploy plan          |
 
 ## Project structure
 
@@ -116,13 +116,13 @@ so while it runs. The transcript is stored in Firestore (`transcripts/{bookmarkI
 and Muse's `open_bookmark` read it, and **Regenerate** summarizes from it without watching the
 video again. With `YOUTUBE_SUMMARIES` unset, YouTube links are treated like any other page.
 
-| Case | What the page says |
-|---|---|
-| Longer than 60 minutes | "This video is longer than 60 minutes, so it wasn't summarized." |
-| Private, unlisted, members-only, age-restricted or removed | "Couldn't watch this video. Only public YouTube videos can be summarized …" |
-| Live or upcoming stream | "This is a live or upcoming stream. Try again after it has ended." |
-| No speech or on-screen text | "This video has no speech or on-screen text to summarize." |
-| Length could not be checked (including when `YOUTUBE_API_KEY` is unset) | "Couldn't check this video's length. Try again later." |
+| Case                                                                    | What the page says                                                          |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Longer than 60 minutes                                                  | "This video is longer than 60 minutes, so it wasn't summarized."            |
+| Private, unlisted, members-only, age-restricted or removed              | "Couldn't watch this video. Only public YouTube videos can be summarized …" |
+| Live or upcoming stream                                                 | "This is a live or upcoming stream. Try again after it has ended."          |
+| No speech or on-screen text                                             | "This video has no speech or on-screen text to summarize."                  |
+| Length could not be checked (including when `YOUTUBE_API_KEY` is unset) | "Couldn't check this video's length. Try again later."                      |
 
 ## Translating a summary
 
@@ -245,13 +245,13 @@ Authorization: Bearer <token>
 It accepts only the token below, not a Firebase sign-in; a missing or wrong token gets `401`. The
 REST API (`/api/bookmarks`) still accepts only the signed-in app, so the token opens nothing there.
 
-| Tool | Arguments | Notes |
-|---|---|---|
-| `find_bookmarks` | `query` (up to 200 chars), `label`, `unread` (`true` unread, `false` read), `limit` (1–50, default 20), `offset` | Read-only. Newest first; matches title, link, labels and summaries |
-| `open_bookmark` | `id` | Read-only. Full summary, labels, read state, and the transcript of a summarized YouTube video (cut at 100 000 characters) |
-| `save_link` | `url` (`http(s)://`, up to 2048 chars) | Saves like the app, then summarizes and waits up to about 45 s. A link that is already saved is not added again; the existing bookmark comes back |
-| `set_read` | `id`, `isRead` | Marks a bookmark read or unread |
-| `summarize_bookmark` | `id` | Replaces the summary and labels, like **Generate** in the app. Videos over 60 minutes can't be summarized |
+| Tool                 | Arguments                                                                                                        | Notes                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `find_bookmarks`     | `query` (up to 200 chars), `label`, `unread` (`true` unread, `false` read), `limit` (1–50, default 20), `offset` | Read-only. Newest first; matches title, link, labels and summaries                                                                                |
+| `open_bookmark`      | `id`                                                                                                             | Read-only. Full summary, labels, read state, and the transcript of a summarized YouTube video (cut at 100 000 characters)                         |
+| `save_link`          | `url` (`http(s)://`, up to 2048 chars)                                                                           | Saves like the app, then summarizes and waits up to about 45 s. A link that is already saved is not added again; the existing bookmark comes back |
+| `set_read`           | `id`, `isRead`                                                                                                   | Marks a bookmark read or unread                                                                                                                   |
+| `summarize_bookmark` | `id`                                                                                                             | Replaces the summary and labels, like **Generate** in the app. Videos over 60 minutes can't be summarized                                         |
 
 There is no chat, translate or delete tool.
 
@@ -355,30 +355,30 @@ again at 390×844 (separate pages).
 
 ## Environment variables (backend)
 
-| Variable | Description |
-|---|---|
-| `ALLOWED_EMAILS` | Comma-separated Google account emails allowed to use the app |
-| `FIREBASE_PROJECT_ID` | Firebase project ID (`demo-hamster` for local dev — no real GCP project needed) |
-| `FRONTEND_URL` | Frontend origin for CORS |
-| `PORT` | Port the backend listens on |
-| `HAMSTER_MCP_TOKEN` | Optional. Token Muse uses for `/mcp` (≥ 43 chars; from Secret Manager in production); unset disables `/mcp` |
-| `AUDIO_BUCKET` | Cloud Storage bucket for read-aloud audio (`hamster-52b093-tts-audio` in production); unset turns read-aloud off |
-| `TTS_FREE_CHARS` | Optional. Monthly character limit for new read-aloud audio (default `1000000`) |
-| `GEMINI_API_KEY` | Gemini API key used to generate bookmark summaries, translate English ones into Japanese, and answer article and general questions (all are disabled when unset) |
-| `YOUTUBE_SUMMARIES` | Set to `on` to summarize YouTube links from the video itself (see [YouTube videos](#youtube-videos)); any other value treats them as web pages |
-| `YOUTUBE_API_KEY` | YouTube Data API key used to check a video's privacy, live status and length before it is summarized; unset, every video fails with "Couldn't check this video's length" |
-| `FIRESTORE_EMULATOR_HOST` | Host:port of the Firestore emulator (routes the Admin SDK to it instead of production) |
-| `FIREBASE_AUTH_EMULATOR_HOST` | Host:port of the Auth emulator (routes the Admin SDK to it instead of production) |
+| Variable                      | Description                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ALLOWED_EMAILS`              | Comma-separated Google account emails allowed to use the app                                                                                                             |
+| `FIREBASE_PROJECT_ID`         | Firebase project ID (`demo-hamster` for local dev — no real GCP project needed)                                                                                          |
+| `FRONTEND_URL`                | Frontend origin for CORS                                                                                                                                                 |
+| `PORT`                        | Port the backend listens on                                                                                                                                              |
+| `HAMSTER_MCP_TOKEN`           | Optional. Token Muse uses for `/mcp` (≥ 43 chars; from Secret Manager in production); unset disables `/mcp`                                                              |
+| `AUDIO_BUCKET`                | Cloud Storage bucket for read-aloud audio (`hamster-52b093-tts-audio` in production); unset turns read-aloud off                                                         |
+| `TTS_FREE_CHARS`              | Optional. Monthly character limit for new read-aloud audio (default `1000000`)                                                                                           |
+| `GEMINI_API_KEY`              | Gemini API key used to generate bookmark summaries, translate English ones into Japanese, and answer article and general questions (all are disabled when unset)         |
+| `YOUTUBE_SUMMARIES`           | Set to `on` to summarize YouTube links from the video itself (see [YouTube videos](#youtube-videos)); any other value treats them as web pages                           |
+| `YOUTUBE_API_KEY`             | YouTube Data API key used to check a video's privacy, live status and length before it is summarized; unset, every video fails with "Couldn't check this video's length" |
+| `FIRESTORE_EMULATOR_HOST`     | Host:port of the Firestore emulator (routes the Admin SDK to it instead of production)                                                                                   |
+| `FIREBASE_AUTH_EMULATOR_HOST` | Host:port of the Auth emulator (routes the Admin SDK to it instead of production)                                                                                        |
 
 ## Environment variables (frontend)
 
-| Variable | Description |
-|---|---|
-| `VITE_FIREBASE_API_KEY` | Firebase Web API key |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain |
-| `VITE_FIREBASE_PROJECT_ID` | Firebase project ID |
-| `VITE_API_URL` | Backend base URL |
-| `VITE_USE_AUTH_EMULATOR` | Connect the Firebase Auth client to the local Auth emulator |
+| Variable                    | Description                                                 |
+| --------------------------- | ----------------------------------------------------------- |
+| `VITE_FIREBASE_API_KEY`     | Firebase Web API key                                        |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain                                        |
+| `VITE_FIREBASE_PROJECT_ID`  | Firebase project ID                                         |
+| `VITE_API_URL`              | Backend base URL                                            |
+| `VITE_USE_AUTH_EMULATOR`    | Connect the Firebase Auth client to the local Auth emulator |
 
 ## Troubleshooting
 
