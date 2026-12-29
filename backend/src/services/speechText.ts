@@ -1,3 +1,4 @@
+import { leadingSpaces, startsBlock } from './markdownBlockStart'
 import { textLanguage } from './textLanguage'
 
 const SENTENCE_END = /[.!?。．！？:：]$/
@@ -24,9 +25,6 @@ const FENCED_BLOCK =
 
 const DELIMITER_CELL = /^\s*:?-+:?\s*$/
 
-const BLOCK_START =
-  /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|`{3}|~{3})|^ {0,3}([-*_])[ \t]*(\2[ \t]*){2,}$/
-
 function tableCells(line: string): string[] {
   const row = line
     .trim()
@@ -40,17 +38,18 @@ function isDelimiterRow(line: string): boolean {
 }
 
 function startsTable(header: string, delimiter: string | undefined): boolean {
+  const indent = leadingSpaces(header)
   return (
     delimiter !== undefined &&
-    !BLOCK_START.test(header) &&
-    !BLOCK_START.test(delimiter) &&
+    !startsBlock(header, indent) &&
+    !startsBlock(delimiter, indent) &&
     isDelimiterRow(delimiter) &&
     tableCells(header).length === tableCells(delimiter).length
   )
 }
 
-function continuesTable(line: string): boolean {
-  return line.trim() !== '' && !BLOCK_START.test(line)
+function continuesTable(line: string, indent: number): boolean {
+  return line.trim() !== '' && !startsBlock(line, indent)
 }
 
 function withoutTables(lines: string[]): string[] {
@@ -58,8 +57,9 @@ function withoutTables(lines: string[]): string[] {
   let index = 0
   while (index < lines.length) {
     if (startsTable(lines[index], lines[index + 1])) {
+      const indent = leadingSpaces(lines[index])
       index += 2
-      while (index < lines.length && continuesTable(lines[index])) index++
+      while (index < lines.length && continuesTable(lines[index], indent)) index++
     } else {
       kept.push(lines[index])
       index++

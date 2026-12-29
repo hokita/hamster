@@ -55,11 +55,46 @@ describe('toSpeechText', () => {
   })
 
   it.each([
-    ['---', '---\nImportant warning.'],
-    ['***', '*\nImportant warning.'],
-    ['_ _ _', '_ _ _\nImportant warning.'],
-  ])('ends a table at a thematic break %s', (rule, speech) => {
-    expect(toSpeechText(`A | B\n--- | ---\n1 | 2\n${rule}\nImportant warning.`)).toBe(speech)
+    ['an ATX heading', '## Next', 'Next.\nImportant warning.'],
+    ['an empty ATX heading', '#', '#\nImportant warning.'],
+    ['an indented ATX heading', '   # Next', 'Next.\nImportant warning.'],
+    ['a backtick fence', '```\ncode\n```', 'Important warning.'],
+    ['a tilde fence', '~~~\ncode\n~~~', 'Important warning.'],
+    ['a blockquote', '> Quote', '> Quote\nImportant warning.'],
+    ['a bullet', '- Item', 'Item\nImportant warning.'],
+    ['an empty bullet', '-', '-\nImportant warning.'],
+    ['a tab after a bullet', '+\tItem', 'Item\nImportant warning.'],
+    ['an ordered item', '2) Item', '2) Item\nImportant warning.'],
+    ['a dash thematic break', '---', '---\nImportant warning.'],
+    ['a star thematic break', '***', '*\nImportant warning.'],
+    ['a spaced underscore thematic break', '_ _ _', '_ _ _\nImportant warning.'],
+    ['a raw HTML tag', '<script>', '<script>\nImportant warning.'],
+    ['an HTML comment', '<!-- end table -->', '<!-- end table -->\nImportant warning.'],
+    ['an HTML processing instruction', '<?xml?>', '<?xml?>\nImportant warning.'],
+    ['an HTML declaration', '<!DOCTYPE html>', '<!DOCTYPE html>\nImportant warning.'],
+    ['an HTML CDATA section', '<![CDATA[x]]>', '<![CDATA[x]]>\nImportant warning.'],
+    ['an HTML block tag', '<div class="note">', '<div class="note">\nImportant warning.'],
+    ['an HTML closing block tag', '</DIV>', '</DIV>\nImportant warning.'],
+    ['a complete inline HTML tag alone', '<a href="x">', '<a href="x">\nImportant warning.'],
+    ['a self-closing HTML tag', '<br/>', '<br/>\nImportant warning.'],
+    ['an HTML tag with chained unquoted values', '<a b=c=d>', '<a b=c=d>\nImportant warning.'],
+    ['indented code', '    code', 'code\nImportant warning.'],
+    ['tab-indented code', '\tcode', 'code\nImportant warning.'],
+  ])('ends a table at %s', (_kind, start, speech) => {
+    expect(toSpeechText(`A | B\n--- | ---\n1 | 2\n${start}\nImportant warning.`)).toBe(speech)
+  })
+
+  it.each([
+    ['seven hashes', '####### Not a heading'],
+    ['a hash with no space', '#tag'],
+    ['an ordered marker with ten digits', '1234567890. Row'],
+    ['an ordered marker with no space', '1.Row'],
+    ['two dashes', '--'],
+    ['an inline HTML tag followed by text', '<b>bold</b> row'],
+    ['an unfinished inline HTML tag', '<span'],
+    ['a lone angle bracket', '< div>'],
+  ])('keeps %s inside a table, as GFM does', (_kind, row) => {
+    expect(toSpeechText(`Intro.\n\nA | B\n--- | ---\n1 | 2\n${row}\n\nEnd.`)).toBe('Intro.\n\nEnd.')
   })
 
   it('drops a table row without a pipe that directly follows the table', () => {
