@@ -191,7 +191,7 @@ export async function watchVideo(
                 {
                   fileData: { fileUri: canonicalVideoUrl(videoId) },
                   videoMetadata: { endOffset: END_OFFSET },
-                  mediaProcessing,
+                  ...(mediaProcessing && { mediaProcessing }),
                 },
                 { text: buildTitlePart(title) },
               ],

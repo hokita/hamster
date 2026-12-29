@@ -36,6 +36,83 @@ describe('toSpeechText', () => {
     ).toBe('Intro.\n\nEnd.')
   })
 
+  it('drops a one-column table', () => {
+    expect(toSpeechText('Intro.\n\n| a |\n| --- |\n| 1 |\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
+  it('keeps a header and delimiter row whose cell counts differ', () => {
+    expect(toSpeechText('Pros | cons | notes\n--- | ---')).toBe('Pros | cons | notes\n--- | ---')
+  })
+
+  it('drops a table that follows a rejected delimiter row in the same block', () => {
+    expect(toSpeechText('Summary\n---|---\nTier | Approvals\n--- | ---\nLow | None')).toBe(
+      'Summary\n---|---'
+    )
+  })
+
+  it('keeps a line that starts with a pipe when no delimiter row follows it', () => {
+    expect(toSpeechText('| Not a table, just a pipe.')).toBe('| Not a table, just a pipe.')
+  })
+
+  it.each([
+    ['an ATX heading', '## Next', 'Next.\nImportant warning.'],
+    ['an empty ATX heading', '#', '#\nImportant warning.'],
+    ['an indented ATX heading', '   # Next', 'Next.\nImportant warning.'],
+    ['a backtick fence', '```\ncode\n```', 'Important warning.'],
+    ['a tilde fence', '~~~\ncode\n~~~', 'Important warning.'],
+    ['a blockquote', '> Quote', '> Quote\nImportant warning.'],
+    ['a bullet', '- Item', 'Item\nImportant warning.'],
+    ['an empty bullet', '-', '-\nImportant warning.'],
+    ['a tab after a bullet', '+\tItem', 'Item\nImportant warning.'],
+    ['an ordered item', '2) Item', '2) Item\nImportant warning.'],
+    ['a dash thematic break', '---', '---\nImportant warning.'],
+    ['a star thematic break', '***', '*\nImportant warning.'],
+    ['a spaced underscore thematic break', '_ _ _', '_ _ _\nImportant warning.'],
+    ['a raw HTML tag', '<script>', '<script>\nImportant warning.'],
+    ['an HTML comment', '<!-- end table -->', '<!-- end table -->\nImportant warning.'],
+    ['an HTML processing instruction', '<?xml?>', '<?xml?>\nImportant warning.'],
+    ['an HTML declaration', '<!DOCTYPE html>', '<!DOCTYPE html>\nImportant warning.'],
+    ['an HTML CDATA section', '<![CDATA[x]]>', '<![CDATA[x]]>\nImportant warning.'],
+    ['an HTML block tag', '<div class="note">', '<div class="note">\nImportant warning.'],
+    ['an HTML closing block tag', '</DIV>', '</DIV>\nImportant warning.'],
+    ['a complete inline HTML tag alone', '<a href="x">', '<a href="x">\nImportant warning.'],
+    ['a self-closing HTML tag', '<br/>', '<br/>\nImportant warning.'],
+    ['an HTML tag with chained unquoted values', '<a b=c=d>', '<a b=c=d>\nImportant warning.'],
+    ['indented code', '    code', 'code\nImportant warning.'],
+    ['tab-indented code', '\tcode', 'code\nImportant warning.'],
+  ])('ends a table at %s', (_kind, start, speech) => {
+    expect(toSpeechText(`A | B\n--- | ---\n1 | 2\n${start}\nImportant warning.`)).toBe(speech)
+  })
+
+  it.each([
+    ['seven hashes', '####### Not a heading'],
+    ['a hash with no space', '#tag'],
+    ['an ordered marker with ten digits', '1234567890. Row'],
+    ['an ordered marker with no space', '1.Row'],
+    ['two dashes', '--'],
+    ['an inline HTML tag followed by text', '<b>bold</b> row'],
+    ['an unfinished inline HTML tag', '<span'],
+    ['a lone angle bracket', '< div>'],
+  ])('keeps %s inside a table, as GFM does', (_kind, row) => {
+    expect(toSpeechText(`Intro.\n\nA | B\n--- | ---\n1 | 2\n${row}\n\nEnd.`)).toBe('Intro.\n\nEnd.')
+  })
+
+  it('speaks an unindented paragraph that ends the list holding a table', () => {
+    expect(toSpeechText('- Item\n  A | B\n  --- | ---\n  1 | 2\nImportant warning.')).toBe(
+      'Item\nImportant warning.'
+    )
+  })
+
+  it('drops an unclosed fence to the end, as the page shows it as code', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n\nstill code')).toBe('Intro.')
+  })
+
+  it('drops a table row without a pipe that directly follows the table', () => {
+    expect(toSpeechText('Intro.\n\na | b\n--- | ---\n1 | 2\nlast row\n\nEnd.')).toBe(
+      'Intro.\n\nEnd.'
+    )
+  })
+
   it('drops a fenced diagram or code block, blank lines included', () => {
     expect(
       toSpeechText('Intro.\n\n```mermaid\nflowchart LR\n\n  A[Review] --> B{Tier}\n```\n\nEnd.')
@@ -50,6 +127,16 @@ describe('toSpeechText', () => {
 
   it('does not close a backtick fence with tildes', () => {
     expect(toSpeechText('Intro.\n\n```\ncode\n~~~\nstill code\n```\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
+  it('keeps a paragraph that opens with inline triple backticks', () => {
+    expect(toSpeechText('```npm ci``` installs.\n\nMiddle.\n\n```\ncode\n```\n\nEnd.')).toBe(
+      '```npm ci``` installs.\n\nMiddle.\n\nEnd.'
+    )
+  })
+
+  it('drops a tilde fence whose info string contains a backtick', () => {
+    expect(toSpeechText('Intro.\n\n~~~ a`b\ncode\n~~~\n\nEnd.')).toBe('Intro.\n\nEnd.')
   })
 
   it('keeps a bullet with a pipe that follows a table with no blank line', () => {

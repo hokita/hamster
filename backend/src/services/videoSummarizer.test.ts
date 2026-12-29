@@ -367,8 +367,9 @@ describe('watchVideo', () => {
   it('leaves media processing to the model when none is given', async () => {
     reply(ok)
     await watchVideo(VIDEO_ID, 'My Talk', DURATION)
-    expect(
-      mockGenerateContentStream.mock.calls[0][0].contents[0].parts[0].mediaProcessing
-    ).toBeUndefined()
+    expect(mockGenerateContentStream.mock.calls[0][0].contents[0].parts[0]).toStrictEqual({
+      fileData: { fileUri: 'https://www.youtube.com/watch?v=O_zcc6Xl12g' },
+      videoMetadata: { endOffset: '3600s' },
+    })
   })
 })

@@ -1,9 +1,10 @@
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { MediaProcessing } from '@google/genai'
 import { VIDEO_MODEL } from '../src/services/videoSummarizer'
 
 const DEFAULT_VIDEO_ID = 'O_zcc6Xl12g'
-const DEFAULT_OUT_ROOT = 'compare-output'
+const DEFAULT_OUT_ROOT = join(__dirname, '..', 'compare-output')
 
 const PROCESSING_MODES = {
   static: MediaProcessing.STATIC,
@@ -58,5 +59,5 @@ export function parseArticleCompareArgs(argv: string[]): ArticleCompareOptions {
     options: { model: { type: 'string' }, out: { type: 'string' } },
   })
   if (!values.model) throw new Error('--model is required')
-  return { model: values.model, outDir: values.out ?? `${DEFAULT_OUT_ROOT}/${values.model}` }
+  return { model: values.model, outDir: values.out ?? join(DEFAULT_OUT_ROOT, values.model) }
 }

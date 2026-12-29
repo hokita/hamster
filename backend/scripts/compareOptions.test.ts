@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { MediaProcessing } from '@google/genai'
 import { parseArticleCompareArgs, parseLiveCheckArgs } from './compareOptions'
@@ -51,10 +52,10 @@ describe('parseArticleCompareArgs', () => {
     expect(() => parseArticleCompareArgs([])).toThrow('--model is required')
   })
 
-  it('writes under compare-output/<model> by default', () => {
+  it('writes under backend/compare-output/<model> by default, whatever the working directory', () => {
     expect(parseArticleCompareArgs(['--model', 'gemini-helium'])).toEqual({
       model: 'gemini-helium',
-      outDir: 'compare-output/gemini-helium',
+      outDir: join(__dirname, '..', 'compare-output', 'gemini-helium'),
     })
   })
 
