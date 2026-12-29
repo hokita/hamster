@@ -86,24 +86,25 @@ import { summarize, isSummarizerConfigured, SummarizerUnavailableError } from '.
 import { generateLabels } from './labeler'
 import { VideoUnwatchableError, VideoNoContentError } from './videoSummarizer'
 import type { BookmarkDoc } from './firestore'
+import { bookmarkDoc } from '../testing/fixtures'
 import { translateSummary } from './summaryTranslation'
 import { isTranslatorConfigured } from './translator'
 import { checkVideo } from './youtubeDataApi'
 import { watchVideo } from './videoSummarizer'
 
-const article: BookmarkDoc = {
+const article = bookmarkDoc({
   id: 'a1',
   url: 'https://example.com/post',
   title: 'Post',
   createdAt: '2024-01-01T00:00:00.000Z',
-}
+})
 
-const video: BookmarkDoc = {
+const video = bookmarkDoc({
   id: 'v1',
   url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   title: 'Talk',
   createdAt: '2024-01-01T00:00:00.000Z',
-}
+})
 
 const runningSince = (msAgo: number): BookmarkDoc => ({
   ...video,
@@ -315,8 +316,8 @@ describe('translation after a summary is stored', () => {
       transcript: '[00:00] Hello.',
       latencyMs: 1,
       finishReason: 'STOP',
-      usage: undefined,
-    } as Awaited<ReturnType<typeof watchVideo>>)
+      usage: {},
+    })
     vi.mocked(db.saveVideoSummary).mockResolvedValue(undefined)
 
     await createSummaryGenerator().start(video)

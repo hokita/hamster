@@ -95,6 +95,7 @@ import { checkVideo } from '../services/youtubeDataApi'
 import { watchVideo, VideoUnwatchableError, VideoNoContentError } from '../services/videoSummarizer'
 import { answerQuestion, isChatConfigured, ChatUnavailableError } from '../services/articleChat'
 import { translate } from '../services/translator'
+import { bookmarkDoc } from '../testing/fixtures'
 
 const app = express()
 app.use(express.json())
@@ -107,12 +108,12 @@ describe('GET /api/bookmarks', () => {
 
   it('returns the list of bookmarks', async () => {
     vi.mocked(db.listBookmarks).mockResolvedValue([
-      {
+      bookmarkDoc({
         id: '1',
         url: 'https://example.com',
         title: 'Example',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
     const res = await request(app).get('/api/bookmarks')
     expect(res.status).toBe(200)
@@ -148,18 +149,18 @@ describe('GET /api/bookmarks', () => {
 describe('videoId in bookmark responses', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  const video = {
+  const video = bookmarkDoc({
     id: 'v1',
     url: 'https://youtu.be/O_zcc6Xl12g?si=x',
     title: 'Video',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
-  const article = {
+  })
+  const article = bookmarkDoc({
     id: 'a1',
     url: 'https://example.com/post',
     title: 'Article',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  })
 
   it('GET / adds videoId for a YouTube bookmark and omits it for an article', async () => {
     vi.mocked(db.listBookmarks).mockResolvedValue([video, article])
@@ -199,12 +200,14 @@ describe('POST /api/bookmarks', () => {
 
   it('creates a bookmark using the fetched title', async () => {
     vi.mocked(fetchMetadata).mockResolvedValue({ title: 'Example', faviconUrl: null })
-    vi.mocked(db.createBookmark).mockResolvedValue({
-      id: '1',
-      url: 'https://example.com',
-      title: 'Example',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(db.createBookmark).mockResolvedValue(
+      bookmarkDoc({
+        id: '1',
+        url: 'https://example.com',
+        title: 'Example',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
     const res = await request(app).post('/api/bookmarks').send({ url: 'https://example.com' })
     expect(res.status).toBe(201)
     expect(fetchMetadata).toHaveBeenCalledWith('https://example.com')
@@ -214,12 +217,14 @@ describe('POST /api/bookmarks', () => {
 
   it('falls back to the URL as the title when fetchMetadata returns a null title', async () => {
     vi.mocked(fetchMetadata).mockResolvedValue({ title: null, faviconUrl: null })
-    vi.mocked(db.createBookmark).mockResolvedValue({
-      id: '1',
-      url: 'https://example.com',
-      title: 'https://example.com',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(db.createBookmark).mockResolvedValue(
+      bookmarkDoc({
+        id: '1',
+        url: 'https://example.com',
+        title: 'https://example.com',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
     const res = await request(app).post('/api/bookmarks').send({ url: 'https://example.com' })
     expect(res.status).toBe(201)
     expect(db.createBookmark).toHaveBeenCalledWith(
@@ -271,13 +276,15 @@ describe('POST /api/bookmarks', () => {
       title: 'Example',
       faviconUrl: 'https://example.com/f.ico',
     })
-    vi.mocked(db.createBookmark).mockResolvedValue({
-      id: '1',
-      url: 'https://example.com',
-      title: 'Example',
-      faviconUrl: 'https://example.com/f.ico',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(db.createBookmark).mockResolvedValue(
+      bookmarkDoc({
+        id: '1',
+        url: 'https://example.com',
+        title: 'Example',
+        faviconUrl: 'https://example.com/f.ico',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
 
     const res = await request(app).post('/api/bookmarks').send({ url: 'https://example.com' })
 
@@ -291,12 +298,12 @@ describe('POST /api/bookmarks', () => {
   })
 })
 
-const bookmark = {
+const bookmark = bookmarkDoc({
   id: '1',
   url: 'https://example.com',
   title: 'Example',
   createdAt: '2024-01-01T00:00:00.000Z',
-}
+})
 
 describe('GET /api/bookmarks/:id', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -431,12 +438,14 @@ describe('POST /api/bookmarks with a YouTube video link', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     delete process.env.YOUTUBE_SUMMARIES
-    vi.mocked(db.createBookmark).mockResolvedValue({
-      id: '1',
-      url: videoUrl,
-      title: 'x',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(db.createBookmark).mockResolvedValue(
+      bookmarkDoc({
+        id: '1',
+        url: videoUrl,
+        title: 'x',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
   })
 
   it('titles the bookmark from oEmbed with the YouTube favicon, skipping fetchMetadata', async () => {
@@ -622,12 +631,12 @@ describe('POST /api/bookmarks/:id/summary — concurrent dedup', () => {
     return { promise, resolve, reject }
   }
 
-  const bookmark2 = {
+  const bookmark2 = bookmarkDoc({
     id: '2',
     url: 'https://example.org',
     title: 'Example Two',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  })
 
   it('joins concurrent requests for the same id into a single summarize call', async () => {
     vi.mocked(db.getBookmark).mockResolvedValue(bookmark)
@@ -743,12 +752,12 @@ describe('POST /api/bookmarks/:id/summary — concurrent dedup', () => {
 })
 
 describe('POST /api/bookmarks/:id/summary — labels', () => {
-  const bookmark = {
+  const bookmark = bookmarkDoc({
     id: 'abc',
     url: 'https://example.com',
     title: 'Example',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  })
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -810,12 +819,12 @@ describe('POST /api/bookmarks/:id/summary — labels', () => {
 })
 
 describe('POST /api/bookmarks/:id/chat', () => {
-  const chatBookmark = {
+  const chatBookmark = bookmarkDoc({
     id: '1',
     url: 'https://example.com',
     title: 'Example',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  })
   const messages = [{ role: 'user', text: 'What is the main argument?' }]
 
   beforeEach(() => {
@@ -1164,12 +1173,12 @@ describe('separate list summaries', () => {
 describe('POST /api/bookmarks/:id/summary — YouTube videos', () => {
   const originalFlag = process.env.YOUTUBE_SUMMARIES
   const videoUrl = 'https://www.youtube.com/watch?v=O_zcc6Xl12g'
-  const video = {
+  const video = bookmarkDoc({
     id: 'v1',
     url: videoUrl,
     title: 'Talk',
     createdAt: '2024-01-01T00:00:00.000Z',
-  }
+  })
   const watched = {
     transcript: '[00:00] Hello and welcome.',
     summary: 'The talk covers welcomes.',
@@ -1199,7 +1208,7 @@ describe('POST /api/bookmarks/:id/summary — YouTube videos', () => {
     vi.mocked(db.listAllLabels).mockResolvedValue([])
     vi.mocked(db.updateLabels).mockResolvedValue(undefined)
     vi.mocked(generateLabels).mockResolvedValue(['talks'])
-    vi.mocked(summarizeShort).mockResolvedValue(undefined as unknown as string)
+    vi.mocked(summarizeShort).mockRejectedValue(new Error('Short summary unavailable'))
     vi.mocked(checkVideo).mockResolvedValue({
       kind: 'ok',
       durationSeconds: 600,

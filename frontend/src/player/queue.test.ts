@@ -14,6 +14,10 @@ function bookmark(id: string, fields: Partial<Bookmark> = {}): Bookmark {
   }
 }
 
+function summarized(id: string, summary: string, fields: Partial<Bookmark> = {}) {
+  return { ...bookmark(id, fields), summary }
+}
+
 describe('buildUnreadQueue', () => {
   it('keeps unread bookmarks with a summary in list order', () => {
     const { items, start } = buildUnreadQueue([
@@ -64,18 +68,15 @@ describe('buildUnreadQueue', () => {
 
 describe('queue item revisions', () => {
   it('changes when the summary is regenerated and stays put otherwise', () => {
-    const before = toQueueItem(bookmark('a', { summary: 'The first version.' }), 'en')
-    const same = toQueueItem(bookmark('a', { summary: 'The first version.' }), 'en')
-    const after = toQueueItem(bookmark('a', { summary: 'The regenerated version.' }), 'en')
+    const before = toQueueItem(summarized('a', 'The first version.'), 'en')
+    const same = toQueueItem(summarized('a', 'The first version.'), 'en')
+    const after = toQueueItem(summarized('a', 'The regenerated version.'), 'en')
     expect(same.rev).toBe(before.rev)
     expect(after.rev).not.toBe(before.rev)
   })
 
   it('follows the stored translation when reading an English summary in Japanese', () => {
-    const b = bookmark('a', {
-      summary: 'An English summary.',
-      summaryTranslation: '日本語の要約。',
-    })
+    const b = summarized('a', 'An English summary.', { summaryTranslation: '日本語の要約。' })
     const ja = toQueueItem(b, 'ja')
     expect(ja.lang).toBe('ja')
     expect(ja.rev).toBe(sourceRevision('日本語の要約。'))

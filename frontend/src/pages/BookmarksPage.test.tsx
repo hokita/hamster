@@ -16,6 +16,7 @@ import { signOut } from 'firebase/auth'
 import { api } from '../api'
 import type { Bookmark } from '../api'
 import BookmarksPage from './BookmarksPage'
+import { makeBookmark } from '../testing/fixtures'
 
 const LOAD_ERROR = "Couldn't load your bookmarks. Check your connection, then retry."
 
@@ -36,34 +37,36 @@ describe('BookmarksPage', () => {
 
   it('loads and shows bookmarks on mount', async () => {
     vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
+      makeBookmark({
         id: '1',
         url: 'https://example.com',
         title: 'Example Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
     renderPage()
     expect(await screen.findByRole('link', { name: /Example Site/ })).toBeInTheDocument()
   })
 
   it('adds a bookmark and refreshes the list', async () => {
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '2',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    renderPage()
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
-
-    vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
         id: '2',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    renderPage()
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
+
+    vi.mocked(api.listBookmarks).mockResolvedValue([
+      makeBookmark({
+        id: '2',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
@@ -162,23 +165,25 @@ describe('BookmarksPage', () => {
       }
     )
     vi.mocked(api.listBookmarks).mockReturnValueOnce(mountFetchPromise)
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '2',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
+        id: '2',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
 
     renderPage()
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
 
     vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
+      makeBookmark({
         id: '2',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
@@ -276,20 +281,22 @@ describe('BookmarksPage', () => {
     )
     vi.mocked(api.listBookmarks).mockReturnValueOnce(refreshFetchPromise)
     vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
+      makeBookmark({
         id: '2',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
 
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '2',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
+        id: '2',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
 
     renderPage()
     expect(screen.getByRole('status', { name: 'Loading bookmarks' })).toBeInTheDocument()
@@ -304,12 +311,12 @@ describe('BookmarksPage', () => {
     expect(screen.getByRole('status', { name: 'Loading bookmarks' })).toBeInTheDocument()
 
     resolveRefreshFetch([
-      {
+      makeBookmark({
         id: '2',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: 'Loading bookmarks' })).not.toBeInTheDocument()
@@ -358,12 +365,12 @@ describe('BookmarksPage', () => {
     await screen.findByText('Failed to add bookmark.')
 
     resolveMountFetch([
-      {
+      makeBookmark({
         id: '1',
         url: 'https://example.com',
         title: 'Example Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
 
     expect(await screen.findByRole('link', { name: /Example Site/ })).toBeInTheDocument()
@@ -371,12 +378,14 @@ describe('BookmarksPage', () => {
   })
 
   it('generates a summary for the bookmark it just created', async () => {
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '42',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
+        id: '42',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
     renderPage()
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
 
@@ -387,30 +396,32 @@ describe('BookmarksPage', () => {
   })
 
   it('refreshes the list once the summary lands, and the refreshed data is what renders', async () => {
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '42',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    renderPage()
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
-
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
         id: '42',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    renderPage()
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
+
+    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
+      makeBookmark({
+        id: '42',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
     vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
+      makeBookmark({
         id: '42',
         url: 'https://example.com',
         title: 'New Site (summarized)',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
@@ -426,22 +437,24 @@ describe('BookmarksPage', () => {
       resolveGenerateSummary = resolve
     })
     vi.mocked(api.generateSummary).mockReturnValueOnce(generateSummaryPromise)
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '42',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    renderPage()
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
-
-    vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
         id: '42',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    renderPage()
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
+
+    vi.mocked(api.listBookmarks).mockResolvedValue([
+      makeBookmark({
+        id: '42',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
@@ -461,12 +474,14 @@ describe('BookmarksPage', () => {
     vi.mocked(api.generateSummary).mockReturnValueOnce(generateSummaryAPromise)
 
     vi.mocked(api.createBookmark)
-      .mockResolvedValueOnce({
-        id: 'A',
-        url: 'https://example.com/a',
-        title: 'Site A',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      })
+      .mockResolvedValueOnce(
+        makeBookmark({
+          id: 'A',
+          url: 'https://example.com/a',
+          title: 'Site A',
+          createdAt: '2024-01-01T00:00:00.000Z',
+        })
+      )
       .mockRejectedValueOnce(new Error('network error'))
 
     renderPage()
@@ -494,19 +509,21 @@ describe('BookmarksPage', () => {
       resolveSummaryEarlier = resolve
     })
     vi.mocked(api.generateSummary).mockReturnValueOnce(summaryEarlierPromise)
-    vi.mocked(api.createBookmark).mockResolvedValueOnce({
-      id: 'earlier',
-      url: 'https://example.com/earlier',
-      title: 'Earlier',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValueOnce(
+      makeBookmark({
         id: 'earlier',
         url: 'https://example.com/earlier',
         title: 'Earlier',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
+      makeBookmark({
+        id: 'earlier',
+        url: 'https://example.com/earlier',
+        title: 'Earlier',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), {
@@ -522,12 +539,14 @@ describe('BookmarksPage', () => {
       }
     )
     vi.mocked(api.listBookmarks).mockReturnValueOnce(foregroundFetchPromise)
-    vi.mocked(api.createBookmark).mockResolvedValueOnce({
-      id: 'new',
-      url: 'https://example.com/new',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(api.createBookmark).mockResolvedValueOnce(
+      makeBookmark({
+        id: 'new',
+        url: 'https://example.com/new',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
     vi.mocked(api.generateSummary).mockReturnValueOnce(new Promise(() => {}))
 
     let rejectBackgroundFetch!: (error: Error) => void
@@ -549,18 +568,18 @@ describe('BookmarksPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     resolveForegroundFetch([
-      {
+      makeBookmark({
         id: 'earlier',
         url: 'https://example.com/earlier',
         title: 'Earlier',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
-      {
+      }),
+      makeBookmark({
         id: 'new',
         url: 'https://example.com/new',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
 
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
@@ -577,19 +596,21 @@ describe('BookmarksPage', () => {
       resolveSummaryOld = resolve
     })
     vi.mocked(api.generateSummary).mockReturnValueOnce(summaryOldPromise)
-    vi.mocked(api.createBookmark).mockResolvedValueOnce({
-      id: 'old',
-      url: 'https://example.com/old',
-      title: 'Old Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValueOnce(
+      makeBookmark({
         id: 'old',
         url: 'https://example.com/old',
         title: 'Old Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
+      makeBookmark({
+        id: 'old',
+        url: 'https://example.com/old',
+        title: 'Old Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com/old' } })
@@ -607,25 +628,27 @@ describe('BookmarksPage', () => {
     resolveSummaryOld({ summary: 'A summary.' })
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(3))
 
-    vi.mocked(api.createBookmark).mockResolvedValueOnce({
-      id: 'new',
-      url: 'https://example.com/new',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
-      {
-        id: 'old',
-        url: 'https://example.com/old',
-        title: 'Old Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      },
-      {
+    vi.mocked(api.createBookmark).mockResolvedValueOnce(
+      makeBookmark({
         id: 'new',
         url: 'https://example.com/new',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    vi.mocked(api.listBookmarks).mockResolvedValueOnce([
+      makeBookmark({
+        id: 'old',
+        url: 'https://example.com/old',
+        title: 'Old Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
+      makeBookmark({
+        id: 'new',
+        url: 'https://example.com/new',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
     vi.mocked(api.generateSummary).mockReturnValueOnce(new Promise(() => {}))
 
@@ -635,24 +658,26 @@ describe('BookmarksPage', () => {
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
 
     resolveOldBackgroundFetch([
-      {
+      makeBookmark({
         id: 'old',
         url: 'https://example.com/old',
         title: 'Old Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      }),
     ])
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(screen.getByRole('link', { name: /New Site/ })).toBeInTheDocument()
   })
 
   it('does not surface an error when summary generation fails', async () => {
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '42',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
+        id: '42',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      })
+    )
     vi.mocked(api.generateSummary).mockRejectedValue(new Error('API error: 502'))
     renderPage()
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
@@ -671,22 +696,24 @@ describe('BookmarksPage', () => {
         rejectGenerateSummary = reject
       })
     )
-    vi.mocked(api.createBookmark).mockResolvedValue({
-      id: '42',
-      url: 'https://example.com',
-      title: 'New Site',
-      createdAt: '2024-01-01T00:00:00.000Z',
-    })
-    renderPage()
-    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
-
-    vi.mocked(api.listBookmarks).mockResolvedValue([
-      {
+    vi.mocked(api.createBookmark).mockResolvedValue(
+      makeBookmark({
         id: '42',
         url: 'https://example.com',
         title: 'New Site',
         createdAt: '2024-01-01T00:00:00.000Z',
-      },
+      })
+    )
+    renderPage()
+    await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(1))
+
+    vi.mocked(api.listBookmarks).mockResolvedValue([
+      makeBookmark({
+        id: '42',
+        url: 'https://example.com',
+        title: 'New Site',
+        createdAt: '2024-01-01T00:00:00.000Z',
+      }),
     ])
 
     fireEvent.change(screen.getByLabelText('URL'), { target: { value: 'https://example.com' } })
