@@ -56,8 +56,19 @@ describe('parseBookmarkDoc', () => {
     expect(parseBookmarkDoc('1', { ...base, isRead: 'true' })?.isRead).toBe(false)
   })
 
-  it('drops labels that contain a non-string, as before', () => {
-    expect(parseBookmarkDoc('1', { ...base, labels: ['a', 2] })).not.toHaveProperty('labels')
+  it('keeps the string labels and drops only the non-string elements', () => {
+    expect(parseBookmarkDoc('1', { ...base, labels: ['a', 2, null, 'b'] })?.labels).toEqual([
+      'a',
+      'b',
+    ])
+  })
+
+  it('reads labels with no string elements as an empty list', () => {
+    expect(parseBookmarkDoc('1', { ...base, labels: [2] })?.labels).toEqual([])
+  })
+
+  it('drops a labels field that is not an array', () => {
+    expect(parseBookmarkDoc('1', { ...base, labels: 'a' })).not.toHaveProperty('labels')
   })
 
   it('drops a video summary state with an unknown code', () => {

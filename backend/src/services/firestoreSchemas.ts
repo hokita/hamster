@@ -37,6 +37,10 @@ const audioMetaSchema = z.object({
 
 const optionalAudioMeta = audioMetaSchema.optional().catch(undefined)
 
+const stringElements = z
+  .array(z.unknown())
+  .transform((items) => items.filter((item): item is string => typeof item === 'string'))
+
 const bookmarkDocSchema = z.object({
   url: z.string(),
   title: z.string(),
@@ -45,7 +49,7 @@ const bookmarkDocSchema = z.object({
   summary: optionalText,
   shortSummary: optionalText,
   summaryTranslation: optionalText,
-  labels: z.array(z.string()).optional().catch(undefined),
+  labels: stringElements.optional().catch(undefined),
   isRead: z.boolean().catch(false),
   videoSummaryState: videoSummaryStateSchema.optional().catch(undefined),
   audio: z.object({ en: optionalAudioMeta, ja: optionalAudioMeta }).optional().catch(undefined),
