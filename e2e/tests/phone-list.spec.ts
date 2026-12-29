@@ -64,4 +64,13 @@ test.describe('bookmark list on a 390px phone', () => {
 
     expect(lines).toBe(1)
   })
+
+  test('names the app in a one-row top bar with the meter and Sign out', async ({ page }) => {
+    const banner = page.getByRole('banner')
+    await expect(banner.getByText('hamster', { exact: true })).toBeVisible()
+    await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible()
+
+    const height = (await banner.boundingBox())?.height ?? 0
+    expect(height).toBeLessThanOrEqual(72)
+  })
 })

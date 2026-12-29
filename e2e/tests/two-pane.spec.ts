@@ -27,6 +27,16 @@ test.describe('two-pane layout from 1024px', () => {
     await signIn(page)
   })
 
+  test('puts the app name in a full-width top bar above both panes', async ({ page }) => {
+    const banner = page.getByRole('banner')
+    await expect(banner.getByText('hamster', { exact: true })).toBeVisible()
+
+    const bar = await banner.boundingBox()
+    const reader = await pane(page).boundingBox()
+    expect(bar?.width).toBe(page.viewportSize()?.width)
+    expect(reader?.y ?? 0).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0))
+  })
+
   test('selecting a row keeps the list scroll, marks the row and focuses the summary heading', async ({
     page,
   }) => {
@@ -44,20 +54,23 @@ test.describe('two-pane layout from 1024px', () => {
     expect(await list(page).evaluate((element) => element.scrollTop)).toBe(scrolled)
   })
 
-  test('the list header fits the 400px column without wrapping', async ({ page }) => {
+  test('the list heading and the top bar controls stay on one line', async ({ page }) => {
     const heading = list(page).getByRole('heading', { level: 1 })
-    const signOut = list(page).getByRole('button', { name: 'Sign out' })
+    const signOut = page.getByRole('banner').getByRole('button', { name: 'Sign out' })
     await expect(heading).toHaveText(`${COUNT} bookmarks`)
 
     const lineHeight = (locator: typeof heading) =>
       locator.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight))
     expect((await heading.boundingBox())?.height).toBeLessThanOrEqual(await lineHeight(heading))
     expect((await signOut.boundingBox())?.height).toBeLessThanOrEqual(40)
-    await expect(list(page).getByRole('button', { name: /^Read-aloud \d+% used$/ })).toBeVisible()
+    await expect(
+      page.getByRole('banner').getByRole('button', { name: /^Read-aloud \d+% used$/ })
+    ).toBeVisible()
   })
 
-  test('the usage dialog opened from the list column is drawn in full', async ({ page }) => {
-    await list(page)
+  test('the usage dialog opened from the top bar is drawn in full', async ({ page }) => {
+    await page
+      .getByRole('banner')
       .getByRole('button', { name: /^Read-aloud \d+% used$/ })
       .click()
     const dialog = page.getByRole('dialog', { name: 'Read-aloud usage' })

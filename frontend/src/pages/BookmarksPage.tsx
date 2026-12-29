@@ -1,8 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { signOut } from 'firebase/auth'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlay, faRightFromBracket } from '@fortawesome/free-solid-svg-icons'
-import { auth } from '../firebase'
+import { faPlay } from '@fortawesome/free-solid-svg-icons'
 import { api } from '../api'
 import type { Bookmark } from '../api'
 import BookmarkForm from '../components/BookmarkForm'
@@ -10,7 +8,7 @@ import BookmarkList from '../components/BookmarkList'
 import { useOptionalPlayer } from '../player/usePlayer'
 import { buildUnreadQueue } from '../player/queue'
 import { useUsage } from '../usage/useUsage'
-import UsageMeter from '../components/UsageMeter'
+import TopBar from '../components/TopBar'
 import ErrorBanner from '../components/ErrorBanner'
 import { listHeading, type ReadFilter } from '../listHeading'
 import Button from '../components/Button'
@@ -192,18 +190,7 @@ export default function BookmarksPage({
 
   return (
     <div className={inColumn ? '@container' : '@container max-w-2xl mx-auto'}>
-      <div className="flex items-center justify-between px-4 pt-6 pb-4 border-b border-gray-200">
-        <h1 className="text-2xl font-bold">
-          {listHeading(hasLoadedOnce && !isLoading ? visible.length : null, filter)}
-        </h1>
-        <div className="flex items-center gap-3">
-          <UsageMeter />
-          <Button size="sm" onClick={() => signOut(auth)}>
-            <FontAwesomeIcon icon={faRightFromBracket} aria-hidden="true" />
-            Sign out
-          </Button>
-        </div>
-      </div>
+      {!inColumn && <TopBar />}
       {error && (
         <ErrorBanner
           message={error}
@@ -212,15 +199,20 @@ export default function BookmarksPage({
         />
       )}
       <BookmarkForm onAdd={handleAdd} isPrimary={addIsPrimary} />
-      <div className="flex items-center gap-2 px-4 pb-1">
+      <div className="px-4">
         <SegmentedControl
           label="Filter bookmarks by read state"
           options={FILTERS}
           value={filter}
           onChange={setFilter}
         />
+      </div>
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-1">
+        <h1 className="m-0 text-base font-semibold">
+          {listHeading(hasLoadedOnce && !isLoading ? visible.length : null, filter)}
+        </h1>
         {unreadCount > 0 && (
-          <Button size="md" className="ml-auto" onClick={() => playFrom()}>
+          <Button size="md" onClick={() => playFrom()}>
             <FontAwesomeIcon icon={faPlay} size="xs" aria-hidden="true" />
             Play unread ({unreadCount})
           </Button>
