@@ -13,8 +13,8 @@ import { sourceHash } from './speechSource'
 import { SynthesisError, TTS_CHUNK_BYTES } from './tts'
 import type { Synthesizer } from './tts'
 import { billableChars } from './ttsUsageRules'
-import { CapReachedError } from './ttsUsageStore'
-import type { UsageStore, UsageSummary } from './ttsUsageStore'
+import { CapReachedError, toUsageSummary } from './ttsUsageStore'
+import type { UsageStore } from './ttsUsageStore'
 
 const NOW = new Date('2026-12-19T00:00:00.000Z')
 const SUMMARY = '## Key points\n\n- **One** — the first point.\n- **Two** — the second point.'
@@ -235,7 +235,13 @@ describe('createAudioGenerator', () => {
   })
 
   it('does not call the synthesizer when the cap is reached', async () => {
-    usage.reserve.mockRejectedValue(new CapReachedError({} as UsageSummary, 100))
+    const usageAtCap = toUsageSummary({
+      month: '2026-12',
+      limit: 100,
+      monthly: undefined,
+      settings: undefined,
+    })
+    usage.reserve.mockRejectedValue(new CapReachedError(usageAtCap, 100))
 
     await expect(generator().getOrCreate(bookmark(), 'en')).rejects.toBeInstanceOf(CapReachedError)
 
