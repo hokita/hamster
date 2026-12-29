@@ -1,4 +1,5 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai'
+import { ThinkingLevel, Type } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import type { ContentSource } from './summarizer'
 
@@ -84,7 +85,7 @@ export async function generateLabels(
   if (!apiKey) throw new LabelerUnavailableError()
   text = text.slice(0, MAX_INPUT_CHARS)
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const response = await withSignal(
     ai.models.generateContent({

@@ -1,4 +1,5 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { ThinkingLevel } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 
 const MODEL = 'gemini-3.8-flash'
@@ -124,7 +125,7 @@ export async function summarize(
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const response = await withSignal(
     ai.models.generateContent({

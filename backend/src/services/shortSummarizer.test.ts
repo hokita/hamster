@@ -1,14 +1,18 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const { generateContent, verifyContent } = vi.hoisted(() => ({
+const { generateContent, verifyContent, mockClientOptions } = vi.hoisted(() => ({
   generateContent: vi.fn(),
   verifyContent: vi.fn(),
+  mockClientOptions: vi.fn(),
 }))
 vi.mock('@google/genai', async () => {
   const actual = await vi.importActual<typeof import('@google/genai')>('@google/genai')
   return {
     ...actual,
     GoogleGenAI: class {
+      constructor(options: unknown) {
+        mockClientOptions(options)
+      }
       models = {
         generateContent: (args: { config: { systemInstruction: string } }) =>
           args.config.systemInstruction.startsWith('Identify the main language')
@@ -236,4 +240,12 @@ it('allows normal three-second call latency through the full mismatch retry', as
     timeout.mockRestore()
     vi.useRealTimers()
   }
+})
+
+it('builds its client pinned to API v1beta', async () => {
+  generateContent.mockResolvedValue({ text: 'The article explains developer growth.' })
+  await summarizeShort('Title', 'Article body')
+  expect(mockClientOptions).toHaveBeenCalledWith(
+    expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
+  )
 })

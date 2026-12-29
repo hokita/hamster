@@ -1,5 +1,4 @@
 import {
-  GoogleGenAI,
   MediaModality,
   MediaResolution,
   ThinkingLevel,
@@ -7,6 +6,7 @@ import {
   type GenerateContentResponse,
   type GenerateContentResponseUsageMetadata,
 } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import { SUMMARY_FORMAT_RULES, SummarizerUnavailableError } from './summarizer'
 import { canonicalVideoUrl, MAX_VIDEO_SECONDS } from './youtube'
@@ -166,7 +166,7 @@ export async function watchVideo(
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(VIDEO_TIMEOUT_MS)
   const started = Date.now()
   const outcome = await withSignal(

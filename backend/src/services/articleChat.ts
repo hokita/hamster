@@ -1,4 +1,5 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { ThinkingLevel } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import type { ContentSource } from './summarizer'
 
@@ -87,7 +88,7 @@ export async function answerQuestion(
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new ChatUnavailableError()
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const [firstMessage, ...laterMessages] = messages
   const response = await withSignal(

@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const { mockGenerateContentStream } = vi.hoisted(() => ({ mockGenerateContentStream: vi.fn() }))
+const { mockGenerateContentStream, mockClientOptions } = vi.hoisted(() => ({
+  mockGenerateContentStream: vi.fn(),
+  mockClientOptions: vi.fn(),
+}))
 
 vi.mock('@google/genai', async () => {
   const actual = await vi.importActual<typeof import('@google/genai')>('@google/genai')
   return {
     GoogleGenAI: class {
+      constructor(options: unknown) {
+        mockClientOptions(options)
+      }
       models = { generateContentStream: mockGenerateContentStream }
     },
     ThinkingLevel: actual.ThinkingLevel,
@@ -335,5 +341,13 @@ describe('watchVideo', () => {
     await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
     expect(timeout).toHaveBeenCalledWith(480_000)
     timeout.mockRestore()
+  })
+
+  it('builds its client pinned to API v1beta', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(mockClientOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
+    )
   })
 })
