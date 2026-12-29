@@ -42,6 +42,16 @@ describe('toSpeechText', () => {
     ).toBe('Intro.\n\nEnd.')
   })
 
+  it('closes a fence at a longer run of the same character', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n````\n\nMiddle.\n\n```\nmore\n```\n\nEnd.')).toBe(
+      'Intro.\n\nMiddle.\n\nEnd.'
+    )
+  })
+
+  it('does not close a backtick fence with tildes', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n~~~\nstill code\n```\n\nEnd.')).toBe('Intro.\n\nEnd.')
+  })
+
   it('keeps a bullet with a pipe that follows a table with no blank line', () => {
     expect(
       toSpeechText('| A | B |\n| --- | --- |\n| 1 | 2 |\n- **Safety** — Check the a | b output.')

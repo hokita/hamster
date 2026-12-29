@@ -19,7 +19,7 @@ function speechLine(line: string): string {
   return heading && plain ? headingSentence(plain) : plain
 }
 
-const FENCED_BLOCK = /^\s*(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\s*\1\s*$/gm
+const FENCED_BLOCK = /^\s*((`|~)\2{2,})[^\n]*\n[\s\S]*?^\s*\1\2*\s*$/gm
 
 const TABLE_DELIMITER_ROW = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/
 
