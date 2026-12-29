@@ -107,7 +107,7 @@ describe('createCloudTtsSynthesizer', () => {
     const { client, calls } = recordingClient(async () => {
       inFlight++
       peak = Math.max(peak, inFlight)
-      await new Promise((r) => setTimeout(r, 1))
+      await Promise.resolve()
       inFlight--
       return FRAME_32K_1S
     })
