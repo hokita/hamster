@@ -24,7 +24,8 @@ const FENCED_BLOCK =
 
 const DELIMITER_CELL = /^\s*:?-+:?\s*$/
 
-const BLOCK_START = /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|`{3}|~{3})/
+const BLOCK_START =
+  /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|`{3}|~{3})|^ {0,3}([-*_])[ \t]*(\2[ \t]*){2,}$/
 
 function tableCells(line: string): string[] {
   const row = line

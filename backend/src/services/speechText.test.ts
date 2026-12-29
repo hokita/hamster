@@ -54,6 +54,14 @@ describe('toSpeechText', () => {
     expect(toSpeechText('| Not a table, just a pipe.')).toBe('| Not a table, just a pipe.')
   })
 
+  it.each([
+    ['---', '---\nImportant warning.'],
+    ['***', '*\nImportant warning.'],
+    ['_ _ _', '_ _ _\nImportant warning.'],
+  ])('ends a table at a thematic break %s', (rule, speech) => {
+    expect(toSpeechText(`A | B\n--- | ---\n1 | 2\n${rule}\nImportant warning.`)).toBe(speech)
+  })
+
   it('drops a table row without a pipe that directly follows the table', () => {
     expect(toSpeechText('Intro.\n\na | b\n--- | ---\n1 | 2\nlast row\n\nEnd.')).toBe(
       'Intro.\n\nEnd.'
