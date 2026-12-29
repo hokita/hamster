@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const { mockGenerateContent } = vi.hoisted(() => ({ mockGenerateContent: vi.fn() }))
+const { mockGenerateContent, mockClientOptions } = vi.hoisted(() => ({
+  mockGenerateContent: vi.fn(),
+  mockClientOptions: vi.fn(),
+}))
 
 vi.mock('@google/genai', async () => {
   const actual = await vi.importActual<typeof import('@google/genai')>('@google/genai')
   return {
     GoogleGenAI: class {
+      constructor(options: unknown) {
+        mockClientOptions(options)
+      }
       models = { generateContent: mockGenerateContent }
     },
     ThinkingLevel: actual.ThinkingLevel,
@@ -269,5 +275,19 @@ describe('answerQuestion', () => {
       { text: 'The video transcript is unavailable for this conversation turn.' },
       { text: question[0].text },
     ])
+  })
+
+  it('builds its client pinned to API v1beta', async () => {
+    mockGenerateContent.mockResolvedValue({ text: 'ok' })
+    await answerQuestion('Title', 'Body', [{ role: 'user', text: 'Why?' }])
+    expect(mockClientOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
+    )
+  })
+
+  it('calls the model it is given, for side-by-side comparison runs', async () => {
+    mockGenerateContent.mockResolvedValue({ text: 'ok' })
+    await answerQuestion('Title', 'Body', [{ role: 'user', text: 'Why?' }], 'page', 'gemini-helium')
+    expect(mockGenerateContent.mock.calls[0][0].model).toBe('gemini-helium')
   })
 })

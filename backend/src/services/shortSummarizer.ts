@@ -1,4 +1,5 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { ThinkingLevel } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import { SummarizerUnavailableError } from './summarizer'
 import { SHORT_WRITING_RULES } from './summaryWriting'
@@ -19,7 +20,7 @@ export async function summarizeShort(title: string, detailedSummary: string): Pr
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const classifyLanguage = async (text: string): Promise<string | undefined> => {
     const verification = await withSignal(

@@ -1,16 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const { mockGenerateContentStream } = vi.hoisted(() => ({ mockGenerateContentStream: vi.fn() }))
+const { mockGenerateContentStream, mockClientOptions } = vi.hoisted(() => ({
+  mockGenerateContentStream: vi.fn(),
+  mockClientOptions: vi.fn(),
+}))
 
 vi.mock('@google/genai', async () => {
   const actual = await vi.importActual<typeof import('@google/genai')>('@google/genai')
   return {
     GoogleGenAI: class {
+      constructor(options: unknown) {
+        mockClientOptions(options)
+      }
       models = { generateContentStream: mockGenerateContentStream }
     },
     ThinkingLevel: actual.ThinkingLevel,
     MediaResolution: actual.MediaResolution,
     MediaModality: actual.MediaModality,
+    MediaProcessing: actual.MediaProcessing,
     Type: actual.Type,
   }
 })
@@ -25,6 +32,7 @@ import {
   MAX_TRANSCRIPT_CHARS,
 } from './videoSummarizer'
 import { SummarizerUnavailableError } from './summarizer'
+import { MediaProcessing } from '@google/genai'
 
 const VIDEO_ID = 'O_zcc6Xl12g'
 const DURATION = 1050
@@ -335,5 +343,32 @@ describe('watchVideo', () => {
     await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
     expect(timeout).toHaveBeenCalledWith(480_000)
     timeout.mockRestore()
+  })
+
+  it('builds its client pinned to API v1beta', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(mockClientOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'test-key', apiVersion: 'v1beta' })
+    )
+  })
+
+  it('calls the model and media processing it is given, for side-by-side comparison runs', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION, {
+      model: 'gemini-helium',
+      mediaProcessing: MediaProcessing.STATIC,
+    })
+    const params = mockGenerateContentStream.mock.calls[0][0]
+    expect(params.model).toBe('gemini-helium')
+    expect(params.contents[0].parts[0].mediaProcessing).toBe('STATIC')
+  })
+
+  it('leaves media processing to the model when none is given', async () => {
+    reply(ok)
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(
+      mockGenerateContentStream.mock.calls[0][0].contents[0].parts[0].mediaProcessing
+    ).toBeUndefined()
   })
 })

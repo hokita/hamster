@@ -1,12 +1,13 @@
 import {
-  GoogleGenAI,
   MediaModality,
   MediaResolution,
+  type MediaProcessing,
   ThinkingLevel,
   Type,
   type GenerateContentResponse,
   type GenerateContentResponseUsageMetadata,
 } from '@google/genai'
+import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import { SUMMARY_FORMAT_RULES, SummarizerUnavailableError } from './summarizer'
 import { detailedWritingRules } from './summaryWriting'
@@ -37,6 +38,11 @@ export class VideoNoContentError extends Error {
     super(message)
     this.name = 'VideoNoContentError'
   }
+}
+
+export interface VideoWatchOptions {
+  model?: string
+  mediaProcessing?: MediaProcessing
 }
 
 export interface VideoWatchResult {
@@ -164,19 +170,20 @@ function tokensFor(
 export async function watchVideo(
   videoId: string,
   title: string,
-  durationSeconds: number
+  durationSeconds: number,
+  { model = VIDEO_MODEL, mediaProcessing }: VideoWatchOptions = {}
 ): Promise<VideoWatchResult> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
 
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = createGeminiClient(apiKey)
   const signal = AbortSignal.timeout(VIDEO_TIMEOUT_MS)
   const started = Date.now()
   const outcome = await withSignal(
     (async () =>
       collect(
         await ai.models.generateContentStream({
-          model: VIDEO_MODEL,
+          model,
           contents: [
             {
               role: 'user',
@@ -184,6 +191,7 @@ export async function watchVideo(
                 {
                   fileData: { fileUri: canonicalVideoUrl(videoId) },
                   videoMetadata: { endOffset: END_OFFSET },
+                  mediaProcessing,
                 },
                 { text: buildTitlePart(title) },
               ],

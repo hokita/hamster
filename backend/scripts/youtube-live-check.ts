@@ -1,13 +1,12 @@
 import { checkVideo } from '../src/services/youtubeDataApi'
 import {
   watchVideo,
-  VIDEO_MODEL,
   VIDEO_TIMEOUT_MS,
   VIDEO_MAX_OUTPUT_TOKENS,
 } from '../src/services/videoSummarizer'
 import { summarizeShort } from '../src/services/shortSummarizer'
+import { parseLiveCheckArgs } from './compareOptions'
 
-const VIDEO_ID = 'O_zcc6Xl12g'
 const MEDIA_RESOLUTION = 'MEDIA_RESOLUTION_LOW'
 const END_OFFSET = '3600s'
 
@@ -17,12 +16,12 @@ function fail(message: string): never {
 }
 
 async function main(): Promise<void> {
-  if (process.argv.length > 2) fail('This script takes no arguments; the video id is hard-coded.')
+  const options = parseLiveCheckArgs(process.argv.slice(2))
   for (const name of ['GEMINI_API_KEY', 'YOUTUBE_API_KEY']) {
     if (!process.env[name]) fail(`${name} is not set`)
   }
 
-  const check = await checkVideo(VIDEO_ID)
+  const check = await checkVideo(options.videoId)
   console.log('Data API check')
   console.log('  kind:', check.kind)
   if (check.kind !== 'ok') {
@@ -33,13 +32,18 @@ async function main(): Promise<void> {
   console.log('  title:', check.title)
 
   console.log('Request shape')
-  console.log('  model:', VIDEO_MODEL)
+  console.log('  videoId:', options.videoId)
+  console.log('  model:', options.model)
+  console.log('  mediaProcessing:', options.mediaProcessing ?? 'not set')
   console.log('  mediaResolution:', MEDIA_RESOLUTION)
   console.log('  endOffset:', END_OFFSET)
   console.log('  maxOutputTokens:', VIDEO_MAX_OUTPUT_TOKENS)
   console.log('  timeoutMs:', VIDEO_TIMEOUT_MS)
 
-  const result = await watchVideo(VIDEO_ID, check.title ?? '', check.durationSeconds)
+  const result = await watchVideo(options.videoId, check.title ?? '', check.durationSeconds, {
+    model: options.model,
+    mediaProcessing: options.mediaProcessing,
+  })
   console.log('Result')
   console.log('  latencyMs:', result.latencyMs)
   console.log('  finishReason:', result.finishReason)
