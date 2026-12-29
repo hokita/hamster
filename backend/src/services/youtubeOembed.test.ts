@@ -45,6 +45,11 @@ describe('fetchYouTubeTitle', () => {
     )
   })
 
+  it.each(['null', '[]', '{"title":3}'])('returns null for the JSON body %s', async (body) => {
+    allow(jsonResponse(body))
+    expect(await fetchYouTubeTitle(VIDEO_ID)).toBeNull()
+  })
+
   it('trims and collapses whitespace in the title', async () => {
     allow(jsonResponse(JSON.stringify({ title: '  All Code Is\nSlop  ' })))
     expect(await fetchYouTubeTitle(VIDEO_ID)).toBe('All Code Is Slop')

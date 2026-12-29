@@ -16,7 +16,8 @@ vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
 
 import { api } from '../api'
 import { sourceRevision } from '../player/queue'
-import type { Bookmark, UsageSummary } from '../api'
+import type { Bookmark } from '../api'
+import { makeUsageSummary } from '../testing/fixtures'
 import BookmarksPage from './BookmarksPage'
 import { PlayerContext } from '../player/usePlayer'
 import type { PlayerApi } from '../player/usePlayer'
@@ -25,15 +26,7 @@ import type { ItemEndedListener } from '../player/engine'
 import { UsageContext } from '../usage/useUsage'
 import type { UsageApi } from '../usage/useUsage'
 
-const usage = {
-  month: '2026-12',
-  limit: 1_000_000,
-  usedChars: 412_380,
-  remaining: 587_620,
-  percent: 41,
-  state: 'ok',
-  resetsAt: '2027-01-01T08:00:00.000Z',
-} as UsageSummary
+const usage = makeUsageSummary()
 
 function bookmark(id: string, fields: Partial<Bookmark> = {}): Bookmark {
   return {

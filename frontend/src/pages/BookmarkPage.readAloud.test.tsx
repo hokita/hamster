@@ -15,7 +15,8 @@ vi.mock('../firebase', () => ({ auth: {} }))
 
 import { api } from '../api'
 import { sourceRevision } from '../player/queue'
-import type { Bookmark, UsageSummary } from '../api'
+import type { Bookmark } from '../api'
+import { makeUsageSummary } from '../testing/fixtures'
 import BookmarkPage from './BookmarkPage'
 import { PlayerContext } from '../player/usePlayer'
 import type { PlayerApi } from '../player/usePlayer'
@@ -40,7 +41,7 @@ let player: PlayerApi
 function renderPage(bookmark: Bookmark, enabled = true) {
   vi.mocked(api.getBookmark).mockResolvedValue(bookmark)
   const usage: UsageApi = {
-    usage: enabled ? ({ percent: 1, state: 'ok' } as UsageSummary) : null,
+    usage: enabled ? makeUsageSummary({ percent: 1 }) : null,
     enabled,
     refresh: vi.fn(),
     apply: vi.fn(),
