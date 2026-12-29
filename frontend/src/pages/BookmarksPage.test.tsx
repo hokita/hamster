@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 
@@ -191,8 +191,9 @@ describe('BookmarksPage', () => {
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
     await waitFor(() => expect(api.generateSummary).toHaveBeenCalled())
 
-    resolveMountFetch([])
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      resolveMountFetch([])
+    })
     expect(screen.getByRole('link', { name: /New Site/ })).toBeInTheDocument()
   })
 
@@ -214,8 +215,9 @@ describe('BookmarksPage', () => {
 
     expect(await screen.findByText('Failed to add bookmark.')).toBeInTheDocument()
 
-    resolveMountFetch([])
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      resolveMountFetch([])
+    })
     expect(screen.getByText('Failed to add bookmark.')).toBeInTheDocument()
   })
 
@@ -306,8 +308,9 @@ describe('BookmarksPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(2))
 
-    resolveMountFetch([])
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      resolveMountFetch([])
+    })
     expect(screen.getByRole('status', { name: 'Loading bookmarks' })).toBeInTheDocument()
 
     resolveRefreshFetch([
@@ -495,8 +498,9 @@ describe('BookmarksPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add bookmark' }))
     expect(await screen.findByText('Failed to add bookmark.')).toBeInTheDocument()
 
-    resolveGenerateSummaryA({ summary: 'A summary.' })
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      resolveGenerateSummaryA({ summary: 'A summary.' })
+    })
     expect(screen.getByText('Failed to add bookmark.')).toBeInTheDocument()
   })
 
@@ -564,8 +568,9 @@ describe('BookmarksPage', () => {
     resolveSummaryEarlier({ summary: 'A summary.' })
     await waitFor(() => expect(api.listBookmarks).toHaveBeenCalledTimes(4))
 
-    rejectBackgroundFetch(new Error('network error'))
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      rejectBackgroundFetch(new Error('network error'))
+    })
 
     resolveForegroundFetch([
       makeBookmark({
@@ -657,15 +662,16 @@ describe('BookmarksPage', () => {
 
     expect(await screen.findByRole('link', { name: /New Site/ })).toBeInTheDocument()
 
-    resolveOldBackgroundFetch([
-      makeBookmark({
-        id: 'old',
-        url: 'https://example.com/old',
-        title: 'Old Site',
-        createdAt: '2024-01-01T00:00:00.000Z',
-      }),
-    ])
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await act(async () => {
+      resolveOldBackgroundFetch([
+        makeBookmark({
+          id: 'old',
+          url: 'https://example.com/old',
+          title: 'Old Site',
+          createdAt: '2024-01-01T00:00:00.000Z',
+        }),
+      ])
+    })
     expect(screen.getByRole('link', { name: /New Site/ })).toBeInTheDocument()
   })
 

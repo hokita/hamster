@@ -331,14 +331,19 @@ describe('watchVideo', () => {
   it('aborts a stream that stalls mid-way once the timeout fires', async () => {
     const controller = new AbortController()
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+    let markStalled!: () => void
+    const stalled = new Promise<void>((resolve) => {
+      markStalled = resolve
+    })
     mockGenerateContentStream.mockResolvedValue(
       (async function* () {
         yield { text: '{"status":' }
+        markStalled()
         await new Promise(() => {})
       })()
     )
     const pending = watchVideo(VIDEO_ID, 'My Talk', DURATION)
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await stalled
     controller.abort(new DOMException('The operation timed out.', 'TimeoutError'))
     await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
     expect(timeout).toHaveBeenCalledWith(480_000)
