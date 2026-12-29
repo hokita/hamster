@@ -1,4 +1,4 @@
-import { leadingSpaces, startsBlock } from './markdownBlockStart'
+import { unspokenLineRanges } from './markdownBlocks'
 import { textLanguage } from './textLanguage'
 
 const SENTENCE_END = /[.!?。．！？:：]$/
@@ -18,54 +18,6 @@ function speechLine(line: string): string {
     .replace(/ {2,}/g, ' ')
     .trim()
   return heading && plain ? headingSentence(plain) : plain
-}
-
-const FENCED_BLOCK =
-  /^\s*(?:(`{3,})[^`\n]*\n[\s\S]*?^\s*\1`*|(~{3,})[^\n]*\n[\s\S]*?^\s*\2~*)\s*$/gm
-
-const DELIMITER_CELL = /^\s*:?-+:?\s*$/
-
-function tableCells(line: string): string[] {
-  const row = line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/(?<!\\)\|$/, '')
-  return row.split(/(?<!\\)\|/)
-}
-
-function isDelimiterRow(line: string): boolean {
-  return line.includes('|') && tableCells(line).every((cell) => DELIMITER_CELL.test(cell))
-}
-
-function startsTable(header: string, delimiter: string | undefined): boolean {
-  const indent = leadingSpaces(header)
-  return (
-    delimiter !== undefined &&
-    !startsBlock(header, indent) &&
-    !startsBlock(delimiter, indent) &&
-    isDelimiterRow(delimiter) &&
-    tableCells(header).length === tableCells(delimiter).length
-  )
-}
-
-function continuesTable(line: string, indent: number): boolean {
-  return line.trim() !== '' && !startsBlock(line, indent)
-}
-
-function withoutTables(lines: string[]): string[] {
-  const kept: string[] = []
-  let index = 0
-  while (index < lines.length) {
-    if (startsTable(lines[index], lines[index + 1])) {
-      const indent = leadingSpaces(lines[index])
-      index += 2
-      while (index < lines.length && continuesTable(lines[index], indent)) index++
-    } else {
-      kept.push(lines[index])
-      index++
-    }
-  }
-  return kept
 }
 
 export const MAX_SPEECH_SENTENCE_CHARS = 80
@@ -148,12 +100,22 @@ export function shortSpeechSentences(text: string): string {
     .join('')
 }
 
+function spokenLines(markdown: string): string[] {
+  const unspoken = new Set(
+    unspokenLineRanges(markdown).flatMap(({ start, end }) =>
+      Array.from({ length: end - start + 1 }, (_, offset) => start + offset)
+    )
+  )
+  return markdown.split('\n').filter((_, index) => !unspoken.has(index + 1))
+}
+
 export function toSpeechText(markdown: string): string {
-  const text = markdown
-    .replace(FENCED_BLOCK, '')
+  const text = spokenLines(markdown.replace(/\r\n?/g, '\n'))
+    .join('\n')
     .split(/\n\s*\n/)
     .map((block) =>
-      withoutTables(block.split('\n'))
+      block
+        .split('\n')
         .map(speechLine)
         .filter((line) => line !== '')
         .join('\n')

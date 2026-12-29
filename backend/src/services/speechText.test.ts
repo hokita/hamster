@@ -97,6 +97,16 @@ describe('toSpeechText', () => {
     expect(toSpeechText(`Intro.\n\nA | B\n--- | ---\n1 | 2\n${row}\n\nEnd.`)).toBe('Intro.\n\nEnd.')
   })
 
+  it('speaks an unindented paragraph that ends the list holding a table', () => {
+    expect(toSpeechText('- Item\n  A | B\n  --- | ---\n  1 | 2\nImportant warning.')).toBe(
+      'Item\nImportant warning.'
+    )
+  })
+
+  it('drops an unclosed fence to the end, as the page shows it as code', () => {
+    expect(toSpeechText('Intro.\n\n```\ncode\n\nstill code')).toBe('Intro.')
+  })
+
   it('drops a table row without a pipe that directly follows the table', () => {
     expect(toSpeechText('Intro.\n\na | b\n--- | ---\n1 | 2\nlast row\n\nEnd.')).toBe(
       'Intro.\n\nEnd.'
