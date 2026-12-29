@@ -33,9 +33,9 @@ width, and resizing across 1024px switches layout in place.
 
 ## Marking as read
 
-Each bookmark's page has a **Mark as read** button under its summary, where a reader ends up once
-they have read it; list rows keep only the ▶ button, so titles have room on a phone. Listening to a
-summary to the end also marks it read. A read bookmark's title dims and its row says "Read", so a
+Each bookmark's page has a **Mark as read** button in its action bar, above the summary beside
+**Listen** and the **More actions** (⋯) menu; list rows keep only the ▶ button, so titles have room
+on a phone. Listening to a summary to the end also marks it read. A read bookmark's title dims and its row says "Read", so a
 glance down the list picks out what is still waiting. The same button on the page undoes it: read
 state is one click in either direction, so unlike deleting it asks nothing first.
 
@@ -66,47 +66,63 @@ generation still running for a deleted bookmark fails its own write rather than 
 
 ## Summaries
 
-The article list and article page use separate AI summaries. The list shows one concise, complete
-sentence, stored as `shortSummary`, that wraps naturally without a line limit or character cutoff.
-The article page shows the detailed Markdown `summary`, generated from the article and then
-condensed into the short sentence in the same language when saved or regenerated. The short
-version uses the lighter `gemini-3.5-flash-lite` model. Its language is explicitly required and
-checked by a separate model language-classification call; a wrong-language answer is retried
-once under the same timeout and never stored.
-Older bookmarks keep their detailed summaries; use **Regenerate** on the article page to add the
-short version. A short-summary failure never loses the detailed summary, and regeneration clears
-any stale short summary if a fresh one could not be generated.
+Each bookmark has its own page at `/bookmarks/:id` showing a summary of the linked article,
+generated with the Gemini API: an overview paragraph, a "Key points" section of eight to twelve
+bullet points, and a closing takeaway. The model writes Markdown and the page renders a subset of
+it: section headings, bullets, bold lead-ins and tables (used only when rows and columns read
+better than bullets). Links and images are dropped (their text stays), because a summary is
+written from an untrusted page and nothing in the prompt asks for a URL. English and Japanese
+articles are summarized in their own language, headings included; anything else is summarized in
+English. Summaries saved before Markdown rendering are plain text, which renders as it always did.
 
-Each bookmark has its own page at `/bookmarks/:id` showing a summary of the linked
-article — an overview paragraph, a "Key points" section of four to six bullet points, and a
-closing takeaway — generated with the Gemini API. The model writes the summary in Markdown,
-and the page renders it: section headings, bullets and bold lead-ins, so it can be skimmed
-rather than read straight through. Only that subset is rendered — links and images are
-dropped (their text stays), because a summary is written from an untrusted page and nothing
-in the prompt asks for a URL. English and Japanese articles are summarized in their own
-language, headings included; anything else is summarized in English. Summaries saved before
-this feature are plain text, which renders as it always did. Generation runs automatically
-just after a bookmark is saved; if it fails — or if the bookmark predates this feature — the page
-offers a **Generate summary** button. Once a summary exists, **Regenerate** in the **More actions**
-(⋯) menu runs a fresh generation; if that fails, the existing summary is left as it was.
+Generation runs automatically just after a bookmark is saved. If it fails, or the bookmark predates
+summaries, the page offers a **Generate summary** button. Once a summary exists, **Regenerate** in
+the **More actions** (⋯) menu makes a fresh summary, short summary, labels and translation; if it
+fails, the existing summary is left as it was.
 
-Summarization needs `GEMINI_API_KEY`. Without it the app works normally and every
-bookmark page simply shows its empty state.
+The article list shows a separate short summary: one complete sentence, stored as `shortSummary`,
+that wraps naturally with no line limit or character cutoff. It is condensed from the detailed
+summary, in the same language, by the lighter `gemini-3.5-flash-lite` model. A separate
+language-classification call checks the language; a wrong-language answer is retried once under
+the same timeout and never stored. Older bookmarks have no short summary until they are
+regenerated. A short-summary failure never loses the detailed summary, and regenerating clears a
+stale short summary when a fresh one could not be made.
 
-When a Medium page cannot be fetched, the backend tries the author's public RSS feed
-and matches the article by its ID. This fallback supplies the title and article text
-for summaries, labels, and article chat while keeping the original URL as the bookmark.
-It supports `author.medium.com` and `medium.com/@author` article links. Feeds contain
-recent posts only and may omit full paywalled content, so the fallback cannot recover
-every Medium article. Error pages such as Cloudflare blocks are never used as titles.
+Saving a bookmark also assigns it a handful of short topic labels, generated by
+`gemini-3.5-flash-lite` from the same page content. Labels appear as chips in the list and on each
+bookmark's page. They are best-effort: a labelling failure never blocks the summary.
 
-An English summary also costs one more Gemini call, for its Japanese translation (see
+When a Medium page cannot be fetched, the backend tries the author's public RSS feed and matches
+the article by its ID. This fallback supplies the title and article text for summaries, labels and
+article chat while keeping the original URL as the bookmark. It supports `author.medium.com` and
+`medium.com/@author` article links. Feeds contain recent posts only and may omit full paywalled
+content, so the fallback cannot recover every Medium article. Error pages such as Cloudflare blocks
+are never used as titles.
+
+An English summary costs one more Gemini call, for its Japanese translation (see
 [Translating a summary](#translating-a-summary)); it does not delay the summary or the labels.
 
-Saving a bookmark also assigns it a handful of short topic labels, generated with the
-lighter `gemini-3.5-flash-lite` model from the same page content. Labels appear as chips
-in the list and on each bookmark's page. They are best-effort: a labelling failure never
-blocks the summary, and regenerating a summary regenerates the labels too.
+Summarization needs `GEMINI_API_KEY`. Without it the app works normally and every bookmark page
+shows its empty state.
+
+## YouTube videos
+
+With `YOUTUBE_SUMMARIES=on`, a saved YouTube link (`youtube.com`, `youtu.be`, `m.`, `music.` and
+`youtube-nocookie.com` links) is summarized from the video itself rather than from its web page.
+The backend first checks the video with the YouTube Data API (`YOUTUBE_API_KEY`), then has
+`gemini-3.8-flash` watch the public video by its URL and return a transcript and a summary in the
+same Markdown format as an article. This can take a few minutes (8-minute timeout); the page says
+so while it runs. The transcript is stored in Firestore (`transcripts/{bookmarkId}`): article chat
+and Muse's `open_bookmark` read it, and **Regenerate** summarizes from it without watching the
+video again. With `YOUTUBE_SUMMARIES` unset, YouTube links are treated like any other page.
+
+| Case | What the page says |
+|---|---|
+| Longer than 60 minutes | "This video is longer than 60 minutes, so it wasn't summarized." |
+| Private, unlisted, members-only, age-restricted or removed | "Couldn't watch this video. Only public YouTube videos can be summarized …" |
+| Live or upcoming stream | "This is a live or upcoming stream. Try again after it has ended." |
+| No speech or on-screen text | "This video has no speech or on-screen text to summarize." |
+| Length could not be checked (including when `YOUTUBE_API_KEY` is unset) | "Couldn't check this video's length. Try again later." |
 
 ## Translating a summary
 
@@ -216,6 +232,8 @@ short-lived URLs the player streams from (`signBlob`). The deploy workflow sets
 
 ## Muse (MCP)
 
+Muse is the owner's AI agent; it reaches hamster as an MCP client.
+
 The backend serves an MCP server (streamable HTTP, stateless) that Muse can use to find, read, save
 and summarize bookmarks:
 
@@ -294,7 +312,7 @@ Then copy the new token into Muse.
 
 ## Local development
 
-**1. Start the Firebase emulators (Auth + Firestore)**
+**1. Start the Firebase emulators (Auth + Firestore; needs Java 25+, as firebase-tools refuses older Java)**
 
 ```sh
 npm install
@@ -326,7 +344,7 @@ Open http://localhost:5173 and sign in — locally, sign-in goes through the Aut
 ```sh
 (cd backend && npm test)
 npm ci && npm run test:emulator
-# backend against the real Firestore and Auth emulators (needs Java)
+# backend against the real Firestore and Auth emulators (needs Java 25+)
 (cd frontend && npm test)
 (cd e2e && npm install && npx playwright install --with-deps chromium && npm test)
 # e2e runs emulators + backend + frontend automatically
@@ -347,6 +365,8 @@ again at 390×844 (separate pages).
 | `AUDIO_BUCKET` | Cloud Storage bucket for read-aloud audio (`hamster-52b093-tts-audio` in production); unset turns read-aloud off |
 | `TTS_FREE_CHARS` | Optional. Monthly character limit for new read-aloud audio (default `1000000`) |
 | `GEMINI_API_KEY` | Gemini API key used to generate bookmark summaries, translate English ones into Japanese, and answer article and general questions (all are disabled when unset) |
+| `YOUTUBE_SUMMARIES` | Set to `on` to summarize YouTube links from the video itself (see [YouTube videos](#youtube-videos)); any other value treats them as web pages |
+| `YOUTUBE_API_KEY` | YouTube Data API key used to check a video's privacy, live status and length before it is summarized; unset, every video fails with "Couldn't check this video's length" |
 | `FIRESTORE_EMULATOR_HOST` | Host:port of the Firestore emulator (routes the Admin SDK to it instead of production) |
 | `FIREBASE_AUTH_EMULATOR_HOST` | Host:port of the Auth emulator (routes the Admin SDK to it instead of production) |
 
