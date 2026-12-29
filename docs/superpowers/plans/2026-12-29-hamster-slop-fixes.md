@@ -45,6 +45,7 @@
 | D7 | Rename **Play unread (3)** to **Play 3 summaries**? | Yes | The heading says "6 to read"; the button counts only unread bookmarks that have a summary | 7 e2e specs, 1 unit test and the README change their selectors and copy | O5 |
 | D8 | Mark failed videos in the list? | No; the row shows its date, and the page explains the failure | One fact per place | The list doesn't flag failures at a glance | O5 |
 | D9 | Scope of the large-file splits | This plan splits `BookmarkPage` (C9) and `routes/bookmarks.ts` (C10) only. `player/engine.ts` and `metadataFetcher.ts` get their own plans | Those two need deeper reading than an audit gives | Two oversized modules stay for now | C9, C10 |
+| D10 | A stored `labels` array that holds a non-string (C3a kept today's read, which drops the whole field) | **Decided 2026-12-29 by the user:** keep the string labels and drop only the non-string elements (`["a", 2]` reads `["a"]`); a `labels` value that is not an array is still dropped | Matches `listAllLabels`, which already counted only the string elements; one bad element no longer hides good labels | `[2]` reads as an empty list rather than no field; both render no chips | follow-up to C3a |
 
 ## Size
 

@@ -448,7 +448,7 @@ describe('bookmark labels handling', () => {
     expect(result[0]).not.toHaveProperty('labels')
   })
 
-  it('ignores a labels field that is not an array of strings rather than dropping the document', async () => {
+  it('keeps the document and its string labels when labels hold a non-string', async () => {
     mockGet.mockResolvedValue({
       docs: [
         {
@@ -466,7 +466,7 @@ describe('bookmark labels handling', () => {
     const result = await listBookmarks()
 
     expect(result).toHaveLength(1)
-    expect(result[0]).not.toHaveProperty('labels')
+    expect(result[0].labels).toEqual(['ok'])
   })
 })
 
