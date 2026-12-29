@@ -54,9 +54,7 @@ test.describe('bookmarks', () => {
 
     await page.getByRole('button', { name: 'More actions' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    await page
-      .getByRole('button', { name: 'Confirm deleting Example Domain on example.com' })
-      .click()
+    await page.getByRole('button', { name: 'Delete Example Domain on example.com' }).click()
 
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByText('No bookmarks yet — paste a URL above to add one.')).toBeVisible()
@@ -83,9 +81,9 @@ test.describe('bookmarks', () => {
   }) => {
     await addExampleAndOpenIt(page)
 
-    await page.getByRole('button', { name: 'Mark Example Domain on example.com as read' }).click()
+    await page.getByRole('button', { name: 'Mark as read: Example Domain on example.com' }).click()
     await expect(
-      page.getByRole('button', { name: 'Mark Example Domain on example.com as unread' })
+      page.getByRole('button', { name: 'Mark as unread: Example Domain on example.com' })
     ).toBeVisible()
     await showList(page)
     await expect(page.getByRole('link', { name: /Example Domain/ })).toContainText('Read')
@@ -99,7 +97,7 @@ test.describe('bookmarks', () => {
     const readWritten = page.waitForResponse(
       (response) => response.url().includes('/read') && response.request().method() === 'PUT'
     )
-    await page.getByRole('button', { name: 'Mark Example Domain on example.com as read' }).click()
+    await page.getByRole('button', { name: 'Mark as read: Example Domain on example.com' }).click()
     expect((await readWritten).status()).toBe(204)
     await showList(page)
 
@@ -114,10 +112,12 @@ test.describe('bookmarks', () => {
 
   test("unmarks from the bookmark's own page, and the list agrees", async ({ page }) => {
     await addExampleAndOpenIt(page)
-    await page.getByRole('button', { name: 'Mark Example Domain on example.com as read' }).click()
-    await page.getByRole('button', { name: 'Mark Example Domain on example.com as unread' }).click()
+    await page.getByRole('button', { name: 'Mark as read: Example Domain on example.com' }).click()
+    await page
+      .getByRole('button', { name: 'Mark as unread: Example Domain on example.com' })
+      .click()
     await expect(
-      page.getByRole('button', { name: 'Mark Example Domain on example.com as read' })
+      page.getByRole('button', { name: 'Mark as read: Example Domain on example.com' })
     ).toBeVisible()
 
     await showList(page)

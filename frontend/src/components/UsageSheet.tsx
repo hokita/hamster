@@ -142,12 +142,12 @@ export default function UsageSheet({
             aria-checked={usage.hardStop}
             aria-labelledby="usage-hard-stop"
             onClick={() => onHardStopChange(!usage.hardStop)}
-            className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors cursor-pointer ${
+            className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors motion-reduce:transition-none cursor-pointer ${
               usage.hardStop ? 'bg-amber-700' : 'bg-gray-300'
             }`}
           >
             <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${
                 usage.hardStop ? 'left-[1.375rem]' : 'left-0.5'
               }`}
             />

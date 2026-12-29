@@ -51,7 +51,7 @@ export default function SummarySection({
     <div className="mt-6 flex flex-col items-start gap-4">
       <div
         aria-busy={isGenerating}
-        className={`transition-opacity ${isGenerating ? 'opacity-50' : ''}`}
+        className={`transition-opacity motion-reduce:transition-none ${isGenerating ? 'opacity-50' : ''}`}
       >
         <SummaryBody summary={shownText} />
       </div>

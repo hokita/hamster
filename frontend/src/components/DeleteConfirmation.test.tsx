@@ -19,7 +19,7 @@ describe('DeleteConfirmation', () => {
 
   it('deletes once the confirmation is clicked', () => {
     const { onConfirm } = renderConfirmation()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm deleting Example Site' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Example Site' }))
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
@@ -38,8 +38,6 @@ describe('DeleteConfirmation', () => {
   it('shows a busy indicator instead of the buttons while the delete is in flight', () => {
     renderConfirmation({ isDeleting: true })
     expect(screen.getByRole('status', { name: 'Deleting Example Site' })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Confirm deleting Example Site' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete Example Site' })).not.toBeInTheDocument()
   })
 })

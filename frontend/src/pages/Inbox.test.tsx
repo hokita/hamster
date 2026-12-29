@@ -132,7 +132,7 @@ describe('Inbox at 1024px and wider', () => {
     await within(pane()).findByText('The first summary.')
     vi.mocked(api.listBookmarks).mockResolvedValue([{ ...first, isRead: true }, second])
 
-    fireEvent.click(within(pane()).getByRole('button', { name: /Mark .* as read/ }))
+    fireEvent.click(within(pane()).getByRole('button', { name: /^Mark as read: / }))
 
     await waitFor(() => expect(api.setReadState).toHaveBeenCalledWith('b1', true))
     expect(await within(row('First article')).findByText(/Read/)).toBeInTheDocument()
@@ -145,7 +145,7 @@ describe('Inbox at 1024px and wider', () => {
 
     fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Confirm deleting/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Delete / }))
 
     expect(await within(pane()).findByText('No bookmark selected.')).toBeInTheDocument()
     await waitFor(() =>
@@ -165,7 +165,7 @@ describe('Inbox at 1024px and wider', () => {
     await within(pane()).findByText('The first summary.')
     fireEvent.click(within(pane()).getByRole('button', { name: 'More actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
-    fireEvent.click(screen.getByRole('button', { name: /^Confirm deleting/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Delete / }))
 
     fireEvent.click(row('Second article'))
     await within(pane()).findByText('The second summary.')
@@ -205,7 +205,7 @@ describe('Inbox: a pane save that finishes after another row is selected', () =>
     const save = deferred<void>()
     vi.mocked(api.setReadState).mockReturnValue(save.promise)
     await openFirstThenSelectSecond(() =>
-      fireEvent.click(within(pane()).getByRole('button', { name: /Mark .* as read/ }))
+      fireEvent.click(within(pane()).getByRole('button', { name: /^Mark as read: / }))
     )
     vi.mocked(api.listBookmarks).mockResolvedValue([{ ...first, isRead: true }, second])
 

@@ -528,7 +528,7 @@ describe('BookmarkPage delete', () => {
     expect(api.deleteBookmark).not.toHaveBeenCalled()
     expect(
       screen.getByRole('button', {
-        name: 'Confirm deleting Example Article on example.com/article',
+        name: 'Delete Example Article on example.com/article',
       })
     ).toBeInTheDocument()
   })
@@ -541,7 +541,7 @@ describe('BookmarkPage delete', () => {
     chooseFromMore('Delete')
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Confirm deleting Example Article on example.com/article',
+        name: 'Delete Example Article on example.com/article',
       })
     )
 
@@ -557,7 +557,7 @@ describe('BookmarkPage delete', () => {
     chooseFromMore('Delete')
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Confirm deleting Example Article on example.com/article',
+        name: 'Delete Example Article on example.com/article',
       })
     )
 
@@ -1154,7 +1154,7 @@ describe('BookmarkPage read flag', () => {
         </Routes>
       </MemoryRouter>
     )
-    fireEvent.click(await screen.findByRole('button', { name: /Example Article.* as read/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /as read: Example Article/ }))
 
     fireEvent.click(screen.getByRole('link', { name: 'Bookmark 2' }))
     await screen.findByRole('heading', { name: 'Second Article' })
@@ -1191,21 +1191,21 @@ describe('BookmarkPage read flag', () => {
         </Routes>
       </MemoryRouter>
     )
-    fireEvent.click(await screen.findByRole('button', { name: /Example Article.* as read/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /as read: Example Article/ }))
 
     fireEvent.click(screen.getByRole('link', { name: 'Bookmark 2' }))
     await screen.findByRole('heading', { name: 'Second Article' })
     fireEvent.click(screen.getByRole('link', { name: 'Bookmark 1' }))
     await screen.findByRole('heading', { name: 'Example Article' })
 
-    fireEvent.click(screen.getByRole('button', { name: /Example Article.* as read/ }))
-    const button = await screen.findByRole('button', { name: /Example Article.* as unread/ })
+    fireEvent.click(screen.getByRole('button', { name: /as read: Example Article/ }))
+    const button = await screen.findByRole('button', { name: /as unread: Example Article/ })
 
     await act(async () => {
       failFirstWrite(new Error('API error: 500'))
     })
 
-    expect(screen.getByRole('button', { name: /Example Article.* as unread/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /as unread: Example Article/ })).toBeInTheDocument()
     expect(screen.queryByText("Couldn't save the read state.")).not.toBeInTheDocument()
     expect(button).toBeDisabled()
   })
@@ -1235,12 +1235,12 @@ describe('BookmarkPage read flag', () => {
       )
       await act(async () => {})
 
-      fireEvent.click(screen.getByRole('button', { name: /Example Article.* as read/ }))
+      fireEvent.click(screen.getByRole('button', { name: /as read: Example Article/ }))
       await act(async () => {})
 
       fireEvent.click(screen.getByRole('link', { name: 'Bookmark 2' }))
       await act(async () => {})
-      fireEvent.click(screen.getByRole('button', { name: /Second Article.* as read/ }))
+      fireEvent.click(screen.getByRole('button', { name: /as read: Second Article/ }))
       await act(async () => {})
 
       await act(async () => {
@@ -1252,7 +1252,7 @@ describe('BookmarkPage read flag', () => {
         vi.advanceTimersByTime(2000)
       })
 
-      expect(screen.getByRole('button', { name: /Second Article.* as unread/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /as unread: Second Article/ })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
