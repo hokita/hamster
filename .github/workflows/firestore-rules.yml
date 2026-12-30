@@ -1,14 +1,7 @@
 name: Deploy Firestore Rules and Indexes
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'firestore.rules'
-      - 'firestore.indexes.json'
-      - 'firebase.json'
-      - '.github/workflows/firestore-rules.yml'
+  workflow_call:
   workflow_dispatch:
 
 concurrency:

@@ -2,6 +2,12 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   frontend:
@@ -257,3 +263,69 @@ jobs:
 
       - name: Check action pins
         run: '"$RUNNER_TEMP/pins/bin/python" .github/scripts/check_action_pins.py .github/workflows'
+
+  changes:
+    name: Changed paths
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+      firestore: ${{ steps.diff.outputs.firestore }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --limit 2 --json databaseId,conclusion,headSha --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0] | select(.conclusion == \"success\") | .headSha")
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" HEAD -- backend .github/workflows/backend.yml; then
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" HEAD -- frontend firebase.json .firebaserc .github/workflows/frontend.yml; then
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null && git diff --quiet "$BASE" HEAD -- firestore.rules firestore.indexes.json firebase.json .github/workflows/firestore-rules.yml; then
+            echo "firestore=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "firestore=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-backend:
+    name: Deploy backend
+    needs: [frontend, backend, backend-emulator, e2e, audit-prod-backend, audit-prod-frontend, image-scan-backend, no-ignored-files-tracked, actions-pinned, changes]
+    if: needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/backend.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write
+
+  deploy-frontend:
+    name: Deploy frontend
+    needs: [frontend, backend, backend-emulator, e2e, audit-prod-backend, audit-prod-frontend, image-scan-backend, no-ignored-files-tracked, actions-pinned, changes]
+    if: needs.changes.outputs.frontend == 'true'
+    uses: ./.github/workflows/frontend.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write
+
+  deploy-firestore:
+    name: Deploy firestore
+    needs: [frontend, backend, backend-emulator, e2e, audit-prod-backend, audit-prod-frontend, image-scan-backend, no-ignored-files-tracked, actions-pinned, changes]
+    if: needs.changes.outputs.firestore == 'true'
+    uses: ./.github/workflows/firestore-rules.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write
