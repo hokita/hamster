@@ -27,6 +27,7 @@ import {
   VideoUnwatchableError,
   VideoNoContentError,
   VIDEO_MODEL,
+  VIDEO_FALLBACK_MODEL,
   VIDEO_TIMEOUT_MS,
   VIDEO_MAX_OUTPUT_TOKENS,
   MAX_TRANSCRIPT_CHARS,
@@ -86,6 +87,23 @@ function replyText(text: string, options?: ChunkOptions) {
   mockGenerateContentStream.mockResolvedValue(stream(chunksFor(text, options)))
 }
 
+function replySequence(...steps: [Record<string, unknown>, ChunkOptions?][]) {
+  for (const [body, options] of steps) {
+    mockGenerateContentStream.mockResolvedValueOnce(
+      stream(chunksFor(JSON.stringify(body), options))
+    )
+  }
+}
+
+const recited: [Record<string, unknown>, ChunkOptions] = [
+  { status: 'ok', transcript: 'Hello recited words', summary: 'partial' },
+  { finishReason: 'RECITATION' },
+]
+
+function calledModels(): string[] {
+  return mockGenerateContentStream.mock.calls.map(([params]) => params.model)
+}
+
 const ok = { status: 'ok', transcript: TRANSCRIPT, summary: SUMMARY }
 
 const originalKey = process.env.GEMINI_API_KEY
@@ -102,7 +120,8 @@ afterEach(() => {
 
 describe('watchVideo', () => {
   it('exports the pinned model and budgets', () => {
-    expect(VIDEO_MODEL).toBe('gemini-3.8-flash')
+    expect(VIDEO_MODEL).toBe('gemini-helium')
+    expect(VIDEO_FALLBACK_MODEL).toBe('gemini-3.8-flash')
     expect(VIDEO_TIMEOUT_MS).toBe(480_000)
     expect(VIDEO_MAX_OUTPUT_TOKENS).toBe(49_152)
     expect(MAX_TRANSCRIPT_CHARS).toBe(300_000)
@@ -112,7 +131,7 @@ describe('watchVideo', () => {
     reply(ok)
     await watchVideo(VIDEO_ID, 'My Talk', DURATION)
     const params = mockGenerateContentStream.mock.calls[0][0]
-    expect(params.model).toBe('gemini-3.8-flash')
+    expect(params.model).toBe('gemini-helium')
     expect(params.contents).toHaveLength(1)
     const [turn] = params.contents
     expect(turn.role).toBe('user')
@@ -186,13 +205,15 @@ describe('watchVideo', () => {
     expect(error).toBeInstanceOf(Error)
     expect(error).not.toBeInstanceOf(VideoUnwatchableError)
     expect(error).not.toBeInstanceOf(VideoNoContentError)
+    expect(mockGenerateContentStream).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['RECITATION', 'SAFETY', 'OTHER'])(
-    'throws a generic error naming the reason when the reply stopped early (%s)',
+  it.each(['SAFETY', 'OTHER'])(
+    'throws a generic error naming the reason after one call when the reply stopped early (%s)',
     async (finishReason) => {
       reply(ok, { finishReason })
       const error = await watchVideo(VIDEO_ID, 'My Talk', DURATION).catch((e) => e)
+      expect(mockGenerateContentStream).toHaveBeenCalledTimes(1)
       expect(error).toBeInstanceOf(Error)
       expect(error).not.toBeInstanceOf(VideoUnwatchableError)
       expect(error).not.toBeInstanceOf(VideoNoContentError)
@@ -259,6 +280,7 @@ describe('watchVideo', () => {
     await expect(watchVideo(VIDEO_ID, 'My Talk', DURATION)).rejects.toBeInstanceOf(
       VideoUnwatchableError
     )
+    expect(calledModels()).toEqual(['gemini-helium'])
   })
 
   it('accepts a VIDEO count just above half the expected tokens', async () => {
@@ -376,5 +398,101 @@ describe('watchVideo', () => {
       fileData: { fileUri: 'https://www.youtube.com/watch?v=O_zcc6Xl12g' },
       videoMetadata: { endOffset: '3600s' },
     })
+  })
+})
+
+describe('watchVideo when gemini-helium stops with RECITATION', () => {
+  let warn: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    warn.mockRestore()
+  })
+
+  it('returns the Helium result after one call when it is ok', async () => {
+    reply(ok)
+    const result = await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(calledModels()).toEqual(['gemini-helium'])
+    expect(result).toMatchObject({ model: 'gemini-helium', attempts: 1, summary: SUMMARY })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('retries Helium once and returns its result', async () => {
+    replySequence(recited, [ok])
+    const result = await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(calledModels()).toEqual(['gemini-helium', 'gemini-helium'])
+    expect(result).toMatchObject({ model: 'gemini-helium', attempts: 2, transcript: TRANSCRIPT })
+  })
+
+  it('falls back to 3.8 Flash after two RECITATION stops', async () => {
+    replySequence(recited, recited, [ok])
+    const result = await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(calledModels()).toEqual(['gemini-helium', 'gemini-helium', 'gemini-3.8-flash'])
+    expect(result).toMatchObject({ model: 'gemini-3.8-flash', attempts: 3, summary: SUMMARY })
+  })
+
+  it('throws the generic early-stop error when 3.8 Flash stops with RECITATION too', async () => {
+    replySequence(recited, recited, recited)
+    const error = await watchVideo(VIDEO_ID, 'My Talk', DURATION).catch((e) => e)
+    expect(mockGenerateContentStream).toHaveBeenCalledTimes(3)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(VideoUnwatchableError)
+    expect(error).not.toBeInstanceOf(VideoNoContentError)
+    expect(error.message).toBe('gemini video response ended early: RECITATION')
+  })
+
+  it('keeps the error of a fallback that fails another way', async () => {
+    replySequence(recited, recited, [{ status: 'unwatchable', transcript: '-', summary: '-' }])
+    await expect(watchVideo(VIDEO_ID, 'My Talk', DURATION)).rejects.toBeInstanceOf(
+      VideoUnwatchableError
+    )
+  })
+
+  it('still applies the video-token guard to the fallback result', async () => {
+    replySequence(recited, recited, [ok, { videoTokens: 34_000 }])
+    await expect(watchVideo(VIDEO_ID, 'My Talk', DURATION)).rejects.toBeInstanceOf(
+      VideoUnwatchableError
+    )
+  })
+
+  it('logs each RECITATION stop with numbers only', async () => {
+    replySequence(recited, [ok])
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const [message, details] = warn.mock.calls[0]
+    expect(message).toBe('gemini video watch stopped with RECITATION')
+    expect(details).toMatchObject({
+      videoId: VIDEO_ID,
+      model: 'gemini-helium',
+      attempt: 1,
+      usage: { promptTokens: 80_000, videoTokens: 70_000, outputTokens: 5_000 },
+    })
+    expect(details.latencyMs).toBeGreaterThanOrEqual(0)
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/Hello|partial|My Talk/)
+  })
+
+  it('shares one timeout across every attempt', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    replySequence(recited, recited, [ok])
+    await watchVideo(VIDEO_ID, 'My Talk', DURATION)
+    expect(timeout).toHaveBeenCalledTimes(1)
+    expect(timeout).toHaveBeenCalledWith(480_000)
+    const signals = mockGenerateContentStream.mock.calls.map(
+      ([params]) => params.config.abortSignal
+    )
+    expect(new Set(signals).size).toBe(1)
+    timeout.mockRestore()
+  })
+
+  it('makes exactly one attempt on a model it is given', async () => {
+    replySequence(recited)
+    const error = await watchVideo(VIDEO_ID, 'My Talk', DURATION, { model: 'gemini-helium' }).catch(
+      (e) => e
+    )
+    expect(calledModels()).toEqual(['gemini-helium'])
+    expect(error.message).toBe('gemini video response ended early: RECITATION')
   })
 })

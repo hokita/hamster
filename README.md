@@ -102,9 +102,7 @@ are never used as titles.
 An English summary costs one more Gemini call, for its Japanese translation (see
 [Translating a summary](#translating-a-summary)); it does not delay the summary or the labels.
 
-Detailed summaries, their translations and article chat use `gemini-helium`. Watching a YouTube
-video stays on `gemini-3.8-flash`: in the 2027-01-01 comparison Helium stopped the transcript of a
-public TED talk with `RECITATION`, in both video processing modes, while 3.8 Flash returned it.
+Detailed summaries, their translations, article chat and YouTube watching use `gemini-helium`.
 
 Summarization needs `GEMINI_API_KEY`. Without it the app works normally and every bookmark page
 shows its empty state.
@@ -114,9 +112,13 @@ shows its empty state.
 With `YOUTUBE_SUMMARIES=on`, a saved YouTube link (`youtube.com`, `youtu.be`, `m.`, `music.` and
 `youtube-nocookie.com` links) is summarized from the video itself rather than from its web page.
 The backend first checks the video with the YouTube Data API (`YOUTUBE_API_KEY`), then has
-`gemini-3.8-flash` watch the public video by its URL and return a transcript and a summary in the
-same Markdown format as an article. This can take a few minutes (8-minute timeout); the page says
-so while it runs. The transcript is stored in Firestore (`transcripts/{bookmarkId}`): article chat
+`gemini-helium` watch the public video by its URL and return a transcript and a summary in the
+same Markdown format as an article. This can take a few minutes (8-minute timeout for the whole
+watch); the page says so while it runs. Helium can stop a verbatim transcript with finishReason
+`RECITATION` (it did on a public TED talk in the 2027-01-01 comparison). The watch then asks Helium
+once more, and after a second `RECITATION` asks `gemini-3.8-flash` instead; each stop is logged
+with numbers only. The transcript is stored in Firestore (`transcripts/{bookmarkId}`, with the
+`model` that produced it): article chat
 and Muse's `open_bookmark` read it, and **Regenerate** summarizes from it without watching the
 video again. With `YOUTUBE_SUMMARIES` unset, YouTube links are treated like any other page.
 

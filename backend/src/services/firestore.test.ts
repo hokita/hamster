@@ -619,7 +619,14 @@ describe('getTranscript', () => {
 })
 
 describe('saveVideoSummary', () => {
-  const data = { videoId: 'vid1', transcript: 'T', summary: 'S', shortSummary: 'SS', title: 'Talk' }
+  const data = {
+    videoId: 'vid1',
+    transcript: 'T',
+    summary: 'S',
+    model: 'gemini-3.8-flash',
+    shortSummary: 'SS',
+    title: 'Talk',
+  }
 
   it('writes transcript and bookmark fields in one batch', async () => {
     await saveVideoSummary('abc', data)
@@ -645,11 +652,22 @@ describe('saveVideoSummary', () => {
   })
 
   it('deletes the short summary and leaves the title alone when they are not given', async () => {
-    await saveVideoSummary('abc', { videoId: 'vid1', transcript: 'T', summary: 'S' })
+    await saveVideoSummary('abc', {
+      videoId: 'vid1',
+      transcript: 'T',
+      summary: 'S',
+      model: 'gemini-helium',
+    })
 
     const update = mockBatchUpdate.mock.calls[0][1]
     expect(update.shortSummary).toBe('DELETE_SENTINEL')
     expect(update).not.toHaveProperty('title')
+  })
+
+  it('records the model that produced the transcript', async () => {
+    await saveVideoSummary('abc', { ...data, model: 'gemini-helium' })
+
+    expect(mockBatchSet.mock.calls[0][1]).toMatchObject({ model: 'gemini-helium' })
   })
 
   it('fails as a whole on a deleted bookmark', async () => {

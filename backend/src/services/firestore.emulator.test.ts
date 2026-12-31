@@ -129,7 +129,12 @@ describe('listAllLabels', () => {
 describe('deleteBookmark', () => {
   it('removes the bookmark and its transcript', async () => {
     const { id } = await createBookmark('https://example.com/i', 'I')
-    await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 's' })
+    await saveVideoSummary(id, {
+      videoId: 'v',
+      transcript: 't',
+      summary: 's',
+      model: 'gemini-helium',
+    })
 
     await deleteBookmark(id)
 
@@ -149,6 +154,7 @@ describe('saveVideoSummary', () => {
       videoId: 'vid',
       transcript: 'the transcript',
       summary: 'video summary',
+      model: 'gemini-helium',
       title: 'New title',
     })
 
@@ -252,7 +258,12 @@ describe('storeSummaryTranslation', () => {
     await updateSummary(id, 'S')
     await storeSummaryTranslation(id, 'S', 'J')
 
-    await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 'S2' })
+    await saveVideoSummary(id, {
+      videoId: 'v',
+      transcript: 't',
+      summary: 'S2',
+      model: 'gemini-helium',
+    })
 
     expect(await rawBookmark(id)).not.toHaveProperty('summaryTranslation')
   })
@@ -315,7 +326,12 @@ describe('storeAudioMeta', () => {
     expect(await rawBookmark(id)).not.toHaveProperty('audio')
 
     await storeAudioMeta(id, 'en', meta('S2.'))
-    await saveVideoSummary(id, { videoId: 'v', transcript: 't', summary: 'S3.' })
+    await saveVideoSummary(id, {
+      videoId: 'v',
+      transcript: 't',
+      summary: 'S3.',
+      model: 'gemini-helium',
+    })
     expect(await rawBookmark(id)).not.toHaveProperty('audio')
   })
 })

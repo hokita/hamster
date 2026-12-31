@@ -1,4 +1,5 @@
 import {
+  type GoogleGenAI,
   MediaModality,
   MediaResolution,
   type MediaProcessing,
@@ -14,7 +15,9 @@ import { SUMMARY_FORMAT_RULES, SummarizerUnavailableError } from './summarizer'
 import { detailedWritingRules } from './summaryWriting'
 import { canonicalVideoUrl, MAX_VIDEO_SECONDS } from './youtube'
 
-export const VIDEO_MODEL = 'gemini-3.8-flash'
+export const VIDEO_MODEL = 'gemini-helium'
+export const VIDEO_FALLBACK_MODEL = 'gemini-3.8-flash'
+const RECITATION_ATTEMPT_MODELS = [VIDEO_MODEL, VIDEO_MODEL, VIDEO_FALLBACK_MODEL]
 export const VIDEO_TIMEOUT_MS = 480_000
 export const VIDEO_MAX_OUTPUT_TOKENS = 49_152
 export const MAX_TRANSCRIPT_CHARS = 300_000
@@ -41,6 +44,18 @@ export class VideoNoContentError extends Error {
   }
 }
 
+type VideoUsage = VideoWatchResult['usage']
+
+class VideoRecitationError extends Error {
+  constructor(
+    readonly latencyMs: number,
+    readonly usage: VideoUsage
+  ) {
+    super('gemini video response ended early: RECITATION')
+    this.name = 'VideoRecitationError'
+  }
+}
+
 export interface VideoWatchOptions {
   model?: string
   mediaProcessing?: MediaProcessing
@@ -58,7 +73,11 @@ export interface VideoWatchResult {
   }
   finishReason?: string
   latencyMs: number
+  model: string
+  attempts: number
 }
+
+type AttemptResult = Omit<VideoWatchResult, 'model' | 'attempts'>
 
 const VIDEO_FRAMING = [
   'You are watching a YouTube video so a reader can read it instead of watching it. Reply with a',
@@ -168,19 +187,28 @@ function tokensFor(
   return usage?.promptTokensDetails?.find((detail) => detail.modality === modality)?.tokenCount
 }
 
-export async function watchVideo(
-  videoId: string,
-  title: string,
-  durationSeconds: number,
-  { model = VIDEO_MODEL, mediaProcessing }: VideoWatchOptions = {}
-): Promise<VideoWatchResult> {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) throw new SummarizerUnavailableError()
+function usageOf(usage: GenerateContentResponseUsageMetadata | undefined): VideoUsage {
+  return {
+    promptTokens: usage?.promptTokenCount,
+    videoTokens: tokensFor(usage, MediaModality.VIDEO),
+    audioTokens: tokensFor(usage, MediaModality.AUDIO),
+    outputTokens: usage?.candidatesTokenCount,
+    thoughtsTokens: usage?.thoughtsTokenCount,
+  }
+}
 
-  const ai = createGeminiClient(apiKey)
-  const signal = AbortSignal.timeout(VIDEO_TIMEOUT_MS)
-  const started = Date.now()
-  const outcome = await withSignal(
+interface WatchRequest {
+  ai: GoogleGenAI
+  videoId: string
+  title: string
+  durationSeconds: number
+  mediaProcessing?: MediaProcessing
+  signal: AbortSignal
+}
+
+async function streamVideo(request: WatchRequest, model: string): Promise<StreamOutcome> {
+  const { ai, videoId, title, mediaProcessing, signal } = request
+  return withSignal(
     (async () =>
       collect(
         await ai.models.generateContentStream({
@@ -211,14 +239,29 @@ export async function watchVideo(
       ))(),
     signal
   )
-  const latencyMs = Date.now() - started
+}
 
-  if (outcome.finishReason === 'MAX_TOKENS') {
+function rejectEarlyStop(
+  finishReason: string | undefined,
+  latencyMs: number,
+  usage: VideoUsage
+): void {
+  if (finishReason === 'MAX_TOKENS') {
     throw new Error('gemini video response was truncated at the token limit')
   }
-  if (outcome.finishReason !== undefined && outcome.finishReason !== 'STOP') {
-    throw new Error(`gemini video response ended early: ${outcome.finishReason}`)
+  if (finishReason === 'RECITATION') throw new VideoRecitationError(latencyMs, usage)
+  if (finishReason !== undefined && finishReason !== 'STOP') {
+    throw new Error(`gemini video response ended early: ${finishReason}`)
   }
+}
+
+async function watchOnce(request: WatchRequest, model: string): Promise<AttemptResult> {
+  const { durationSeconds } = request
+  const started = Date.now()
+  const outcome = await streamVideo(request, model)
+  const latencyMs = Date.now() - started
+  const usage = usageOf(outcome.usageMetadata)
+  rejectEarlyStop(outcome.finishReason, latencyMs, usage)
 
   const reply = parseReply(outcome.text)
   const status = reply.status
@@ -232,8 +275,7 @@ export async function watchVideo(
     throw new Error('gemini video response was missing the transcript or summary')
   }
 
-  const usage = outcome.usageMetadata
-  const videoTokens = tokensFor(usage, MediaModality.VIDEO)
+  const { videoTokens } = usage
   const minVideoTokens =
     MIN_VIDEO_TOKENS_RATIO * Math.min(durationSeconds, MAX_VIDEO_SECONDS) * VIDEO_TOKENS_PER_SECOND
   if ((videoTokens ?? 0) < minVideoTokens) {
@@ -249,14 +291,48 @@ export async function watchVideo(
   return {
     transcript: transcript.slice(0, MAX_TRANSCRIPT_CHARS),
     summary,
-    usage: {
-      promptTokens: usage?.promptTokenCount,
-      videoTokens,
-      audioTokens: tokensFor(usage, MediaModality.AUDIO),
-      outputTokens: usage?.candidatesTokenCount,
-      thoughtsTokens: usage?.thoughtsTokenCount,
-    },
+    usage,
     finishReason: outcome.finishReason,
     latencyMs,
   }
+}
+
+async function watchInTurn(
+  request: WatchRequest,
+  [model, ...rest]: readonly string[],
+  attempt: number
+): Promise<VideoWatchResult> {
+  try {
+    return { ...(await watchOnce(request, model)), model, attempts: attempt }
+  } catch (error) {
+    if (!(error instanceof VideoRecitationError) || rest.length === 0) throw error
+    console.warn('gemini video watch stopped with RECITATION', {
+      videoId: request.videoId,
+      model,
+      attempt,
+      latencyMs: error.latencyMs,
+      usage: error.usage,
+    })
+    return watchInTurn(request, rest, attempt + 1)
+  }
+}
+
+export async function watchVideo(
+  videoId: string,
+  title: string,
+  durationSeconds: number,
+  { model, mediaProcessing }: VideoWatchOptions = {}
+): Promise<VideoWatchResult> {
+  const apiKey = process.env.GEMINI_API_KEY
+  if (!apiKey) throw new SummarizerUnavailableError()
+
+  const request: WatchRequest = {
+    ai: createGeminiClient(apiKey),
+    videoId,
+    title,
+    durationSeconds,
+    mediaProcessing,
+    signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS),
+  }
+  return watchInTurn(request, model ? [model] : RECITATION_ATTEMPT_MODELS, 1)
 }

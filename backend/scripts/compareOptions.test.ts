@@ -6,7 +6,7 @@ import { parseArticleCompareArgs, parseLiveCheckArgs } from './compareOptions'
 describe('parseLiveCheckArgs', () => {
   it('defaults to the production model and video, with no processing mode', () => {
     expect(parseLiveCheckArgs([])).toEqual({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-helium',
       videoId: 'O_zcc6Xl12g',
       mediaProcessing: undefined,
     })

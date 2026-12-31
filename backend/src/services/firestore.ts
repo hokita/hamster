@@ -1,5 +1,4 @@
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
-import { VIDEO_MODEL } from './videoSummarizer'
 import { sourceHash, speechSource } from './speechSource'
 import type { SpeechLang } from './tts'
 import { parseBookmarkDoc, type VideoSummaryCode } from './firestoreSchemas'
@@ -188,6 +187,7 @@ export async function saveVideoSummary(
     videoId: string
     transcript: string
     summary: string
+    model: string
     shortSummary?: string
     title?: string
   }
@@ -197,7 +197,7 @@ export async function saveVideoSummary(
   batch.set(db.collection('transcripts').doc(id), {
     videoId: data.videoId,
     transcript: data.transcript,
-    model: VIDEO_MODEL,
+    model: data.model,
     createdAt: Timestamp.now(),
   })
   batch.update(db.collection('bookmarks').doc(id), {

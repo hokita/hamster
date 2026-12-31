@@ -111,6 +111,8 @@ const watched = {
   summary: 'Video summary',
   usage: {},
   latencyMs: 1,
+  model: 'gemini-helium',
+  attempts: 1,
 }
 
 let limiter: RateLimiter
