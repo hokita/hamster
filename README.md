@@ -102,6 +102,10 @@ are never used as titles.
 An English summary costs one more Gemini call, for its Japanese translation (see
 [Translating a summary](#translating-a-summary)); it does not delay the summary or the labels.
 
+Detailed summaries, their translations and article chat use `gemini-helium`. Watching a YouTube
+video stays on `gemini-3.8-flash`: in the 2027-01-01 comparison Helium stopped the transcript of a
+public TED talk with `RECITATION`, in both video processing modes, while 3.8 Flash returned it.
+
 Summarization needs `GEMINI_API_KEY`. Without it the app works normally and every bookmark page
 shows its empty state.
 

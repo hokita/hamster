@@ -51,18 +51,18 @@ describe('translate', () => {
     await expect(translate('An overview.')).resolves.toBe('概要。')
   })
 
-  it('calls the same pinned Flash model as the summarizer, with a bounded output budget', async () => {
+  it('calls the same gemini-helium model as the summarizer, with a bounded output budget', async () => {
     mockGenerateContent.mockResolvedValue({ text: 'ok' })
     await translate('A summary.')
     expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         config: expect.objectContaining({ maxOutputTokens: 16384 }),
       })
     )
   })
 
-  it('asks for the lowest supported thinking, so the output budget funds the translation', async () => {
+  it('asks for low thinking, so the output budget funds the translation', async () => {
     mockGenerateContent.mockResolvedValue({ text: 'ok' })
     await translate('A summary.')
     const config = mockGenerateContent.mock.calls[0][0].config

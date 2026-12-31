@@ -3,7 +3,7 @@ import { createGeminiClient } from './geminiClient'
 import { withSignal } from './safeFetch'
 import type { ContentSource } from './summarizer'
 
-const MODEL = 'gemini-3.8-flash'
+const MODEL = 'gemini-helium'
 const TIMEOUT_MS = 30_000
 const MAX_OUTPUT_TOKENS = 8192
 const THINKING_LEVEL = ThinkingLevel.LOW

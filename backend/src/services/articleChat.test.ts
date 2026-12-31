@@ -43,18 +43,18 @@ describe('answerQuestion', () => {
     )
   })
 
-  it('calls the latest Flash model, with a bounded output budget', async () => {
+  it('calls gemini-helium, with a bounded output budget', async () => {
     mockGenerateContent.mockResolvedValue({ text: 'ok' })
     await answerQuestion('Title', 'Article body', question)
     expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         config: expect.objectContaining({ maxOutputTokens: 8192 }),
       })
     )
   })
 
-  it('asks for the lowest supported thinking, so the output budget funds the answer', async () => {
+  it('asks for low thinking, so the output budget funds the answer', async () => {
     mockGenerateContent.mockResolvedValue({ text: 'ok' })
     await answerQuestion('Title', 'Article body', question)
     const config = mockGenerateContent.mock.calls[0][0].config
