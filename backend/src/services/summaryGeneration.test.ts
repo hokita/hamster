@@ -318,7 +318,6 @@ describe('translation after a summary is stored', () => {
       finishReason: 'STOP',
       usage: {},
       model: 'gemini-helium',
-      attempts: 1,
     })
     vi.mocked(db.saveVideoSummary).mockResolvedValue(undefined)
 

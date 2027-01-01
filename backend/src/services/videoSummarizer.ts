@@ -16,8 +16,6 @@ import { detailedWritingRules } from './summaryWriting'
 import { canonicalVideoUrl, MAX_VIDEO_SECONDS } from './youtube'
 
 export const VIDEO_MODEL = 'gemini-helium'
-export const VIDEO_FALLBACK_MODEL = 'gemini-3.8-flash'
-const RECITATION_ATTEMPT_MODELS = [VIDEO_MODEL, VIDEO_MODEL, VIDEO_FALLBACK_MODEL]
 export const VIDEO_TIMEOUT_MS = 480_000
 export const VIDEO_MAX_OUTPUT_TOKENS = 49_152
 export const MAX_TRANSCRIPT_CHARS = 300_000
@@ -74,10 +72,9 @@ export interface VideoWatchResult {
   finishReason?: string
   latencyMs: number
   model: string
-  attempts: number
 }
 
-type AttemptResult = Omit<VideoWatchResult, 'model' | 'attempts'>
+type AttemptResult = Omit<VideoWatchResult, 'model'>
 
 const VIDEO_FRAMING = [
   'You are watching a YouTube video so a reader can read it instead of watching it. Reply with a',
@@ -297,23 +294,19 @@ async function watchOnce(request: WatchRequest, model: string): Promise<AttemptR
   }
 }
 
-async function watchInTurn(
-  request: WatchRequest,
-  [model, ...rest]: readonly string[],
-  attempt: number
-): Promise<VideoWatchResult> {
+async function watchWith(request: WatchRequest, model: string): Promise<VideoWatchResult> {
   try {
-    return { ...(await watchOnce(request, model)), model, attempts: attempt }
+    return { ...(await watchOnce(request, model)), model }
   } catch (error) {
-    if (!(error instanceof VideoRecitationError) || rest.length === 0) throw error
-    console.warn('gemini video watch stopped with RECITATION', {
-      videoId: request.videoId,
-      model,
-      attempt,
-      latencyMs: error.latencyMs,
-      usage: error.usage,
-    })
-    return watchInTurn(request, rest, attempt + 1)
+    if (error instanceof VideoRecitationError) {
+      console.warn('gemini video watch stopped with RECITATION', {
+        videoId: request.videoId,
+        model,
+        latencyMs: error.latencyMs,
+        usage: error.usage,
+      })
+    }
+    throw error
   }
 }
 
@@ -321,7 +314,7 @@ export async function watchVideo(
   videoId: string,
   title: string,
   durationSeconds: number,
-  { model, mediaProcessing }: VideoWatchOptions = {}
+  { model = VIDEO_MODEL, mediaProcessing }: VideoWatchOptions = {}
 ): Promise<VideoWatchResult> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) throw new SummarizerUnavailableError()
@@ -334,5 +327,5 @@ export async function watchVideo(
     mediaProcessing,
     signal: AbortSignal.timeout(VIDEO_TIMEOUT_MS),
   }
-  return watchInTurn(request, model ? [model] : RECITATION_ATTEMPT_MODELS, 1)
+  return watchWith(request, model)
 }

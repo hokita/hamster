@@ -115,12 +115,11 @@ The backend first checks the video with the YouTube Data API (`YOUTUBE_API_KEY`)
 `gemini-helium` watch the public video by its URL and return a transcript and a summary in the
 same Markdown format as an article. This can take a few minutes (8-minute timeout for the whole
 watch); the page says so while it runs. Helium can stop a verbatim transcript with finishReason
-`RECITATION` (it did on a public TED talk in the 2027-01-01 comparison). The watch then asks Helium
-once more, and after a second `RECITATION` asks `gemini-3.8-flash` instead; each stop is logged
-with numbers only. The transcript is stored in Firestore (`transcripts/{bookmarkId}`, with the
-`model` that produced it): article chat
-and Muse's `open_bookmark` read it, and **Regenerate** summarizes from it without watching the
-video again. With `YOUTUBE_SUMMARIES` unset, YouTube links are treated like any other page.
+`RECITATION` (it did on a public TED talk in the 2027-01-01 comparison); the summary then fails
+like any other early stop, and the stop is logged with numbers only. The transcript is stored in
+Firestore (`transcripts/{bookmarkId}`, with the `model` that produced it): article chat and Muse's
+`open_bookmark` read it, and **Regenerate** summarizes from it without watching the video again.
+With `YOUTUBE_SUMMARIES` unset, YouTube links are treated like any other page.
 
 | Case                                                                    | What the page says                                                          |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |

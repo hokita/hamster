@@ -231,7 +231,6 @@ async function generateVideoSummary(bookmark: BookmarkDoc, videoId: string): Pro
   console.log(`video summary watched for bookmark ${bookmark.id}:`, {
     videoId,
     model: watched.model,
-    attempts: watched.attempts,
     latencyMs: watched.latencyMs,
     finishReason: watched.finishReason,
     usage: watched.usage,

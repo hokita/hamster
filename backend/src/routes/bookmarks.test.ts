@@ -1185,8 +1185,7 @@ describe('POST /api/bookmarks/:id/summary — YouTube videos', () => {
     usage: { promptTokens: 40_000, videoTokens: 39_600, outputTokens: 3_000 },
     finishReason: 'STOP',
     latencyMs: 120_000,
-    model: 'gemini-3.8-flash',
-    attempts: 3,
+    model: 'gemini-helium',
   }
   const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -1237,7 +1236,7 @@ describe('POST /api/bookmarks/:id/summary — YouTube videos', () => {
         videoId: 'O_zcc6Xl12g',
         transcript: watched.transcript,
         summary: watched.summary,
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
       })
       expect(fetchArticleText).not.toHaveBeenCalled()
       expect(summarize).not.toHaveBeenCalled()
@@ -1282,12 +1281,12 @@ describe('POST /api/bookmarks/:id/summary — YouTube videos', () => {
 
     it('logs the watch token counts with the bookmark and video ids', async () => {
       await request(app).post('/api/bookmarks/v1/summary')
+      expect(consoleLog.mock.calls.at(-1)?.[1]).not.toHaveProperty('attempts')
       expect(consoleLog).toHaveBeenCalledWith(
         expect.stringContaining('v1'),
         expect.objectContaining({
           videoId: 'O_zcc6Xl12g',
-          model: 'gemini-3.8-flash',
-          attempts: 3,
+          model: 'gemini-helium',
           latencyMs: watched.latencyMs,
           usage: watched.usage,
         })
